@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react"
-import { Link } from "react-router-dom"
+import { useMemo, useRef, useState } from "react"
+import { Link, useNavigate } from "react-router-dom"
 import {
   ArrowUpRight,
   BadgeCheck,
@@ -10,7 +10,6 @@ import {
   Eye,
   Mail,
   MapPin,
-  Pencil,
   Phone,
   Save,
   ShieldCheck,
@@ -27,18 +26,27 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Reveal } from "@/components/shared/Reveal"
+import { mensagemDeErro } from "@/api/client"
+import { separarNome } from "@/api/adapters"
 import { cn } from "@/lib/utils"
 
 export default function Profile() {
-  const { user } = useAuth()
+  const { user, updateProfile, uploadPhoto, deleteAccount } = useAuth()
+  const navigate = useNavigate()
+  const [excluindo, setExcluindo] = useState(false)
   const [saved, setSaved] = useState(false)
-  const [accepting, setAccepting] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState("")
+  const [accepting, setAccepting] = useState(user?.acceptingRequests ?? true)
+  const fotoInput = useRef(null)
   const [form, setForm] = useState({
     name: user?.name || "",
     email: user?.email || "",
     phone: user?.phone || "",
     city: user?.city || "",
     bio: user?.bio || "",
+    profession: user?.profession || "",
+    yearsExperience: user?.yearsExperience ?? "",
   })
 
   const completion = useMemo(() => {
@@ -87,9 +95,71 @@ export default function Profile() {
     setSaved(false)
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    setSaved(true)
+    setSaving(true)
+    setError("")
+    try {
+      const dados = {
+        ...separarNome(form.name),
+        telefone: form.phone.trim(),
+        endereco: form.city.trim(),
+        bio: form.bio.trim(),
+      }
+      if (isWorker) {
+        dados.profissao = form.profession.trim()
+        dados.anos_experiencia =
+          form.yearsExperience === "" ? null : Number(form.yearsExperience)
+      }
+      await updateProfile(dados)
+      setSaved(true)
+    } catch (err) {
+      setError(mensagemDeErro(err, "Não foi possível salvar o perfil."))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handlePhoto(event) {
+    const arquivo = event.target.files?.[0]
+    event.target.value = ""
+    if (!arquivo) return
+    if (arquivo.size > 5 * 1024 * 1024) {
+      setError("A foto deve ter no máximo 5 MB.")
+      return
+    }
+    setError("")
+    try {
+      await uploadPhoto(arquivo)
+    } catch (err) {
+      setError(mensagemDeErro(err, "Não foi possível enviar a foto."))
+    }
+  }
+
+  async function handleDelete() {
+    const confirmado = window.confirm(
+      "Excluir sua conta? Seus dados pessoais serão apagados e esta ação não pode ser desfeita."
+    )
+    if (!confirmado) return
+    setExcluindo(true)
+    try {
+      await deleteAccount()
+      navigate("/", { replace: true })
+    } catch (err) {
+      setError(mensagemDeErro(err, "Não foi possível excluir a conta."))
+      setExcluindo(false)
+    }
+  }
+
+  async function toggleAccepting() {
+    const novo = !accepting
+    setAccepting(novo)
+    try {
+      await updateProfile({ aceitando_pedidos: novo })
+    } catch (err) {
+      setAccepting(!novo)
+      setError(mensagemDeErro(err))
+    }
   }
 
   return (
@@ -101,13 +171,6 @@ export default function Profile() {
             <div className="absolute -left-12 -top-20 h-56 w-56 rounded-full bg-golden-orange/25 blur-[80px]" />
             <div className="absolute -bottom-24 right-10 h-56 w-56 rounded-full bg-fiery-terracotta/20 blur-[80px]" />
 
-            <button
-              type="button"
-              className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/25 px-3 py-1.5 text-[11px] text-white/90 backdrop-blur-md transition-colors hover:bg-black/40"
-            >
-              <Pencil className="h-3 w-3" />
-              Editar capa
-            </button>
           </div>
 
           <CardContent className="relative px-6 pb-7 sm:px-8">
@@ -115,16 +178,21 @@ export default function Profile() {
               <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
                 <div className="group relative -mt-14 w-fit shrink-0 rounded-full bg-gold-gradient p-[3px] shadow-glow">
                   <Avatar className="h-24 w-24 border-4 border-background sm:h-28 sm:w-28">
-                    <AvatarImage
-                      src={user.photoUrl || "https://i.pravatar.cc/150?img=12"}
-                      alt={user.name}
-                    />
+                    {user.photoUrl && <AvatarImage src={user.photoUrl} alt={user.name} />}
                     <AvatarFallback className="text-2xl">
                       {user.name ? user.name.charAt(0) : <UserRound />}
                     </AvatarFallback>
                   </Avatar>
+                  <input
+                    ref={fotoInput}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={handlePhoto}
+                  />
                   <button
                     type="button"
+                    onClick={() => fotoInput.current?.click()}
                     aria-label="Alterar foto de perfil"
                     className="absolute bottom-1 right-1 grid h-8 w-8 place-items-center rounded-full border-2 border-background bg-gold-gradient text-primary-foreground transition-transform duration-300 hover:scale-110"
                   >
@@ -160,11 +228,13 @@ export default function Profile() {
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Badge variant={isWorker ? "success" : "secondary"}>
                       <ShieldCheck className="h-3 w-3" />
-                      {isWorker ? "Perfil profissional" : "Conta verificada"}
+                      {isWorker ? "Perfil profissional" : "Conta de contratante"}
                     </Badge>
-                    <Badge variant="secondary">
-                      Membro desde 2026
-                    </Badge>
+                    {user.memberSince && (
+                      <Badge variant="secondary">
+                        Membro desde {new Date(user.memberSince).getFullYear()}
+                      </Badge>
+                    )}
                   </div>
                 </div>
               </div>
@@ -213,9 +283,14 @@ export default function Profile() {
 
               <form onSubmit={handleSubmit} className="mt-7 space-y-6">
                 {saved && (
-                  <div className="flex animate-slide-down items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3.5 py-2.5 text-xs text-emerald-300">
+                  <div className="flex animate-slide-down items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3.5 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
                     <CheckCircle2 className="h-4 w-4" />
                     Perfil salvo com sucesso.
+                  </div>
+                )}
+                {error && (
+                  <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+                    {error}
                   </div>
                 )}
 
@@ -248,8 +323,9 @@ export default function Profile() {
                           name="email"
                           type="email"
                           value={form.email}
-                          onChange={handleChange}
-                          className="pl-11"
+                          readOnly
+                          title="O e-mail é usado para entrar e não pode ser alterado"
+                          className="pl-11 opacity-70"
                         />
                       </div>
                     </div>
@@ -261,7 +337,7 @@ export default function Profile() {
                         <Input
                           id="phone"
                           name="phone"
-                          placeholder="(11) 99999-9999"
+                          placeholder="(85) 99999-9999"
                           value={form.phone}
                           onChange={handleChange}
                           className="pl-11"
@@ -276,13 +352,46 @@ export default function Profile() {
                         <Input
                           id="city"
                           name="city"
-                          placeholder="Sua cidade"
+                          placeholder="Ex.: Fortaleza, CE"
                           value={form.city}
                           onChange={handleChange}
                           className="pl-11"
                         />
                       </div>
                     </div>
+
+                    {isWorker && (
+                      <>
+                        <div className="space-y-2">
+                          <Label htmlFor="profession">Profissão</Label>
+                          <div className="relative">
+                            <Briefcase className="field-icon" />
+                            <Input
+                              id="profession"
+                              name="profession"
+                              placeholder="Ex.: Eletricista"
+                              maxLength={100}
+                              value={form.profession}
+                              onChange={handleChange}
+                              className="pl-11"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="yearsExperience">Anos de experiência</Label>
+                          <Input
+                            id="yearsExperience"
+                            name="yearsExperience"
+                            type="number"
+                            min={0}
+                            max={80}
+                            value={form.yearsExperience}
+                            onChange={handleChange}
+                          />
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -320,9 +429,9 @@ export default function Profile() {
                 </div>
 
                 <div className="flex flex-col gap-3 border-t border-foreground/[0.07] pt-5 sm:flex-row sm:items-center sm:justify-between">
-                  <Button type="submit">
+                  <Button type="submit" disabled={saving}>
                     <Save className="h-4 w-4" />
-                    Salvar alterações
+                    {saving ? "Salvando..." : "Salvar alterações"}
                   </Button>
                   <Button type="button" variant="ghost" asChild>
                     <Link to="/dashboard">
@@ -370,6 +479,7 @@ export default function Profile() {
             </Card>
           </Reveal>
 
+          {isWorker && (
           <Reveal delay={180}>
             <Card>
               <CardContent className="p-6">
@@ -381,7 +491,7 @@ export default function Profile() {
                 <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-foreground/[0.07] bg-foreground/[0.03] px-3.5 py-3">
                   <div>
                     <p className="text-xs font-medium text-foreground">
-                      {isWorker ? "Aceitar novos pedidos" : "Receber novidades"}
+                      Aceitar novos pedidos
                     </p>
                     <p className="mt-0.5 text-[10px] text-muted-foreground">
                       {accepting ? "Ativado agora" : "Pausado"}
@@ -391,7 +501,7 @@ export default function Profile() {
                     type="button"
                     role="switch"
                     aria-checked={accepting}
-                    onClick={() => setAccepting((value) => !value)}
+                    onClick={toggleAccepting}
                     className={cn(
                       "relative h-6 w-11 shrink-0 rounded-full border transition-colors duration-300",
                       accepting
@@ -418,6 +528,7 @@ export default function Profile() {
               </CardContent>
             </Card>
           </Reveal>
+          )}
 
           <Reveal delay={220}>
             <div className="rounded-2xl border border-primary/15 bg-primary/[0.05] p-5">
@@ -427,8 +538,20 @@ export default function Profile() {
               </p>
               <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
                 Usamos suas informações apenas para conectar você a serviços e
-                nunca compartilhamos seus dados sem permissão.
+                nunca compartilhamos seus dados sem permissão. Veja a{" "}
+                <Link to="/privacidade" className="text-primary underline-offset-4 hover:underline">
+                  política de privacidade
+                </Link>
+                .
               </p>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={excluindo}
+                className="mt-4 text-[11px] font-medium text-destructive underline-offset-4 hover:underline disabled:opacity-50"
+              >
+                {excluindo ? "Excluindo..." : "Excluir minha conta"}
+              </button>
             </div>
           </Reveal>
         </div>
