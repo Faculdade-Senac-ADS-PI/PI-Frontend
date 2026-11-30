@@ -1,22 +1,26 @@
+import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowRight,
   ArrowUpRight,
-  Bell,
   Briefcase,
   CalendarDays,
-  ChevronRight,
+  CheckCircle2,
   Clock3,
   Eye,
-  Heart,
-  MessageCircle,
+  Inbox,
+  Loader2,
+  Mail,
+  Pencil,
+  Phone,
   PlusCircle,
   Search,
+  Send,
   Sparkles,
   Star,
-  TrendingUp,
+  Trash2,
   UserRound,
-  Wallet,
 } from "lucide-react"
 
 import { useAuth } from "@/contexts/AuthContext"
@@ -24,218 +28,526 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Card, CardContent } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { Reveal } from "@/components/shared/Reveal"
+import { useCategories } from "@/hooks/useWorkers"
+import { contractService, mensagemDeErro, servicoService } from "@/api/client"
+import { STATUS_CONTRATACAO, formatarPreco, tempoRelativo } from "@/api/adapters"
 import { cn } from "@/lib/utils"
-
-const CLIENT_STATS = [
-  {
-    icon: Briefcase,
-    label: "Serviços contratados",
-    value: "12",
-    hint: "+2 este mês",
-    tone: "gold",
-  },
-  {
-    icon: Clock3,
-    label: "Em andamento",
-    value: "1",
-    hint: "Acompanhe no painel",
-    tone: "tiger",
-  },
-  {
-    icon: Heart,
-    label: "Profissionais salvos",
-    value: "8",
-    hint: "3 disponíveis hoje",
-    tone: "terracotta",
-  },
-  {
-    icon: Star,
-    label: "Avaliações dadas",
-    value: "6",
-    hint: "Média de 4,8",
-    tone: "emerald",
-  },
-]
-
-const WORKER_STATS = [
-  {
-    icon: MessageCircle,
-    label: "Solicitações novas",
-    value: "4",
-    hint: "+2 desde ontem",
-    tone: "gold",
-  },
-  {
-    icon: Briefcase,
-    label: "Serviços concluídos",
-    value: "87",
-    hint: "+9 nos últimos 30 dias",
-    tone: "tiger",
-  },
-  {
-    icon: Star,
-    label: "Avaliação média",
-    value: "4,9",
-    hint: "42 avaliações",
-    tone: "emerald",
-  },
-  {
-    icon: Wallet,
-    label: "Ganhos no mês",
-    value: "R$ 3.240",
-    hint: "+18% vs. mês anterior",
-    tone: "terracotta",
-  },
-]
-
-const CLIENT_SERVICES = [
-  {
-    title: "Instalação de chuveiro elétrico",
-    subtitle: "Carlos Pereira · Hoje, 14:00",
-    status: "Em andamento",
-    variant: "default",
-    price: "R$ 180",
-    photo: "https://i.pravatar.cc/100?img=12",
-  },
-  {
-    title: "Pintura da sala e corredor",
-    subtitle: "Mariana Souza · Amanhã, 09:00",
-    status: "Confirmado",
-    variant: "secondary",
-    price: "R$ 420",
-    photo: "https://i.pravatar.cc/100?img=47",
-  },
-  {
-    title: "Limpeza pós-obra",
-    subtitle: "Laura Fernandes · 12 de outubro",
-    status: "Concluído",
-    variant: "success",
-    price: "R$ 260",
-    photo: "https://i.pravatar.cc/100?img=23",
-  },
-]
-
-const WORKER_REQUESTS = [
-  {
-    title: "Renata Alves",
-    subtitle: "Instalação de 3 tomadas · Vila Mariana",
-    status: "Novo pedido",
-    variant: "default",
-    price: "R$ 280",
-    photo: "https://i.pravatar.cc/100?img=44",
-  },
-  {
-    title: "Eduardo Nunes",
-    subtitle: "Revisão do quadro de energia · Centro",
-    status: "Aguardando",
-    variant: "secondary",
-    price: "R$ 350",
-    photo: "https://i.pravatar.cc/100?img=13",
-  },
-  {
-    title: "Juliana Prado",
-    subtitle: "Troca de luminárias · Pinheiros",
-    status: "Concluído",
-    variant: "success",
-    price: "R$ 190",
-    photo: "https://i.pravatar.cc/100?img=26",
-  },
-]
-
-const WEEK = [
-  { day: "Seg", value: 46 },
-  { day: "Ter", value: 68 },
-  { day: "Qua", value: 54 },
-  { day: "Qui", value: 82 },
-  { day: "Sex", value: 100 },
-  { day: "Sáb", value: 72 },
-  { day: "Dom", value: 34 },
-]
 
 const TONES = {
   gold: "border-primary/25 bg-primary/10 text-primary",
   tiger: "border-tiger-orange/25 bg-tiger-orange/10 text-tiger-orange",
-  terracotta:
-    "border-fiery-terracotta/25 bg-fiery-terracotta/10 text-fiery-terracotta",
-  emerald: "border-emerald-400/25 bg-emerald-400/10 text-emerald-300",
+  terracotta: "border-fiery-terracotta/25 bg-fiery-terracotta/10 text-fiery-terracotta",
+  emerald: "border-emerald-400/25 bg-emerald-400/10 text-emerald-600 dark:text-emerald-300",
+}
+
+const ROTULOS_ACAO = {
+  aceitar: "Aceitar",
+  recusar: "Recusar",
+  concluir: "Marcar como concluído",
+  cancelar: "Cancelar pedido",
 }
 
 function StatCard({ icon: Icon, label, value, hint, tone = "gold", delay = 0 }) {
   return (
     <Reveal delay={delay}>
       <Card className="card-lift relative overflow-hidden p-5">
-        <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-current opacity-[0.06] blur-2xl" />
         <div className="relative flex items-start justify-between gap-3">
           <p className="text-xs text-muted-foreground">{label}</p>
-          <span
-            className={cn(
-              "grid h-9 w-9 shrink-0 place-items-center rounded-xl border",
-              TONES[tone]
-            )}
-          >
+          <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl border", TONES[tone])}>
             <Icon className="h-4 w-4" />
           </span>
         </div>
         <p className="relative mt-3 font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
           {value}
         </p>
-        <p className="relative mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
-          <TrendingUp className="h-3 w-3 text-emerald-400" />
-          {hint}
-        </p>
+        <p className="relative mt-1 text-[11px] text-muted-foreground">{hint}</p>
       </Card>
     </Reveal>
   )
 }
 
-function ActivityList({ items }) {
+function ReviewForm({ onSubmit, pending }) {
+  const [nota, setNota] = useState(0)
+  const [comentario, setComentario] = useState("")
+
   return (
-    <div className="mt-5 space-y-1.5">
-      {items.map((item) => (
-        <div
-          key={item.title}
-          className="group flex items-center gap-3 rounded-2xl border border-transparent px-3 py-3 transition-all duration-300 hover:border-foreground/10 hover:bg-foreground/[0.04]"
-        >
-          <Avatar className="h-10 w-10 shrink-0 border border-foreground/10">
-            <AvatarImage src={item.photo} alt={item.title} />
-            <AvatarFallback>{item.title.charAt(0)}</AvatarFallback>
-          </Avatar>
+    <form
+      className="mt-3 space-y-2 rounded-xl border border-primary/20 bg-primary/[0.05] p-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSubmit({ nota, comentario })
+      }}
+    >
+      <p className="text-xs font-semibold text-foreground">Como foi o serviço?</p>
+      <div className="flex gap-1" role="radiogroup" aria-label="Nota de 1 a 5">
+        {[1, 2, 3, 4, 5].map((valor) => (
+          <button
+            key={valor}
+            type="button"
+            role="radio"
+            aria-checked={nota === valor}
+            aria-label={`${valor} ${valor === 1 ? "estrela" : "estrelas"}`}
+            onClick={() => setNota(valor)}
+            className="rounded-md p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+          >
+            <Star
+              className={cn(
+                "h-6 w-6 transition-colors",
+                valor <= nota ? "fill-golden-orange text-golden-orange" : "text-foreground/25"
+              )}
+            />
+          </button>
+        ))}
+      </div>
+      <Textarea
+        value={comentario}
+        onChange={(event) => setComentario(event.target.value)}
+        placeholder="Conte como foi (opcional)"
+        maxLength={1000}
+        rows={2}
+      />
+      <Button type="submit" size="sm" disabled={!nota || pending}>
+        {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+        Enviar avaliação
+      </Button>
+    </form>
+  )
+}
 
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <p className="truncate text-sm font-semibold text-foreground">
-                {item.title}
-              </p>
-              <Badge variant={item.variant}>{item.status}</Badge>
-            </div>
-            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-              {item.subtitle}
-            </p>
+function ContractItem({ contrato }) {
+  const queryClient = useQueryClient()
+  const [avaliando, setAvaliando] = useState(false)
+  const outro = contrato.papel === "cliente" ? contrato.profissional : contrato.cliente
+  const status = STATUS_CONTRATACAO[contrato.status] || { label: contrato.status_display, variant: "secondary" }
+
+  const acao = useMutation({
+    mutationFn: ({ nome, dados }) => contractService.acao(contrato.id, nome, dados),
+    onSuccess: () => {
+      setAvaliando(false)
+      queryClient.invalidateQueries({ queryKey: ["contracts"] })
+      queryClient.invalidateQueries({ queryKey: ["workers"] })
+    },
+  })
+
+  const acoesDeStatus = contrato.acoes.filter((nome) => nome !== "avaliar")
+
+  return (
+    <div className="rounded-2xl border border-foreground/[0.07] bg-foreground/[0.025] p-4">
+      <div className="flex items-start gap-3">
+        <Avatar className="h-10 w-10 shrink-0 border border-foreground/10">
+          {outro.foto_perfil && <AvatarImage src={outro.foto_perfil} alt={outro.nome} />}
+          <AvatarFallback>{outro.nome.charAt(0)}</AvatarFallback>
+        </Avatar>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="text-sm font-semibold text-foreground">{contrato.servico.titulo}</p>
+            <Badge variant={status.variant}>{status.label}</Badge>
           </div>
-
-          <p className="hidden text-sm font-semibold text-foreground sm:block">
-            {item.price}
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {contrato.papel === "cliente" ? "Profissional" : "Cliente"}: {outro.nome} ·{" "}
+            {tempoRelativo(contrato.criado_em)} · {formatarPreco(contrato.servico.preco)}
           </p>
-          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-all duration-300 group-hover:translate-x-0.5 group-hover:text-primary" />
+          <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+            {contrato.mensagem}
+          </p>
+
+          {(outro.telefone || outro.email) && (
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-foreground/85">
+              {outro.telefone && (
+                <a href={`tel:${outro.telefone}`} className="inline-flex items-center gap-1.5 hover:text-primary">
+                  <Phone className="h-3.5 w-3.5 text-primary" />
+                  {outro.telefone}
+                </a>
+              )}
+              {outro.email && (
+                <a href={`mailto:${outro.email}`} className="inline-flex items-center gap-1.5 hover:text-primary">
+                  <Mail className="h-3.5 w-3.5 text-primary" />
+                  {outro.email}
+                </a>
+              )}
+            </div>
+          )}
+
+          {contrato.avaliacao && (
+            <div className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Star className="h-3.5 w-3.5 fill-golden-orange text-golden-orange" />
+              Avaliado com nota {contrato.avaliacao.nota}
+              {contrato.avaliacao.comentario ? ` · “${contrato.avaliacao.comentario}”` : ""}
+            </div>
+          )}
+
+          {(acoesDeStatus.length > 0 || contrato.acoes.includes("avaliar")) && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {acoesDeStatus.map((nome) => (
+                <Button
+                  key={nome}
+                  size="sm"
+                  variant={nome === "aceitar" || nome === "concluir" ? "default" : "outline"}
+                  disabled={acao.isPending}
+                  onClick={() => {
+                    if (nome === "cancelar" || nome === "recusar") {
+                      if (!window.confirm(`Tem certeza que deseja ${nome} este pedido?`)) return
+                    }
+                    acao.mutate({ nome })
+                  }}
+                >
+                  {ROTULOS_ACAO[nome]}
+                </Button>
+              ))}
+              {contrato.acoes.includes("avaliar") && !avaliando && (
+                <Button size="sm" onClick={() => setAvaliando(true)}>
+                  <Star className="h-3.5 w-3.5" />
+                  Avaliar
+                </Button>
+              )}
+            </div>
+          )}
+
+          {avaliando && (
+            <ReviewForm
+              pending={acao.isPending}
+              onSubmit={(dados) => acao.mutate({ nome: "avaliar", dados })}
+            />
+          )}
+
+          {acao.isError && (
+            <p className="mt-2 text-xs text-destructive">{mensagemDeErro(acao.error)}</p>
+          )}
         </div>
-      ))}
+      </div>
     </div>
   )
 }
 
-function QuickActions({ isWorker }) {
+function ContractsCard({ contratos, isLoading, isError, error, isWorker }) {
+  const [filtro, setFiltro] = useState("abertos")
+  const filtros = [
+    { id: "abertos", label: "Em aberto", teste: (c) => ["pendente", "aceita"].includes(c.status) },
+    { id: "concluidos", label: "Concluídos", teste: (c) => c.status === "concluida" },
+    { id: "todos", label: "Todos", teste: () => true },
+  ]
+  const lista = contratos.filter(filtros.find((f) => f.id === filtro).teste)
+
+  return (
+    <Card>
+      <CardContent className="p-6 md:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-semibold">
+              {isWorker ? "Pedidos e contratações" : "Meus pedidos"}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {isWorker
+                ? "Responda os pedidos recebidos e marque os serviços concluídos."
+                : "Acompanhe cada pedido e avalie depois que o serviço for concluído."}
+            </p>
+          </div>
+          <div className="flex gap-1 rounded-full border border-foreground/10 bg-foreground/[0.04] p-1">
+            {filtros.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setFiltro(item.id)}
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                  filtro === item.id
+                    ? "bg-primary/15 text-primary"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-5 space-y-3">
+          {isLoading ? (
+            <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Carregando pedidos...
+            </div>
+          ) : isError ? (
+            <p className="py-6 text-sm text-destructive">{mensagemDeErro(error)}</p>
+          ) : lista.length === 0 ? (
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-foreground/15 px-4 py-10 text-center">
+              <Inbox className="h-6 w-6 text-muted-foreground" />
+              <p className="mt-3 text-sm text-muted-foreground">
+                {filtro === "abertos"
+                  ? "Nenhum pedido em aberto."
+                  : filtro === "concluidos"
+                    ? "Nenhum serviço concluído ainda."
+                    : "Você ainda não tem pedidos."}
+              </p>
+              {!isWorker && (
+                <Button size="sm" variant="outline" className="mt-4" asChild>
+                  <Link to="/buscar">
+                    <Search className="h-3.5 w-3.5" />
+                    Buscar profissionais
+                  </Link>
+                </Button>
+              )}
+            </div>
+          ) : (
+            lista.map((contrato) => <ContractItem key={contrato.id} contrato={contrato} />)
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+const SERVICO_VAZIO = {
+  titulo: "",
+  categoria: "",
+  descricao: "",
+  tipo_preco: "fixo",
+  preco: "",
+  localizacao: "",
+  ativo: true,
+}
+
+function ServiceForm({ inicial, categorias, onCancel, onSaved, cidadePadrao }) {
+  const [form, setForm] = useState(() => ({
+    ...SERVICO_VAZIO,
+    localizacao: cidadePadrao || "",
+    ...inicial,
+  }))
+  const editando = Boolean(inicial?.id)
+
+  const salvar = useMutation({
+    mutationFn: () => {
+      const dados = {
+        titulo: form.titulo.trim(),
+        categoria: Number(form.categoria),
+        descricao: form.descricao.trim(),
+        tipo_preco: form.tipo_preco,
+        preco: form.tipo_preco === "fixo" ? form.preco : null,
+        localizacao: form.localizacao.trim(),
+        ativo: form.ativo,
+      }
+      return editando ? servicoService.update(inicial.id, dados) : servicoService.create(dados)
+    },
+    onSuccess: onSaved,
+  })
+
+  function alterar(campo) {
+    return (event) => {
+      const valor = event.target.type === "checkbox" ? event.target.checked : event.target.value
+      setForm((atual) => ({ ...atual, [campo]: valor }))
+    }
+  }
+
+  const campoSelect =
+    "h-11 w-full rounded-xl border border-foreground/10 bg-foreground/[0.04] px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+
+  return (
+    <form
+      className="space-y-4 rounded-2xl border border-primary/20 bg-primary/[0.04] p-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        salvar.mutate()
+      }}
+    >
+      <p className="text-sm font-semibold text-foreground">
+        {editando ? "Editar serviço" : "Novo serviço"}
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="titulo">Título</Label>
+          <Input id="titulo" value={form.titulo} onChange={alterar("titulo")} maxLength={200} required placeholder="Ex.: Instalação de chuveiro elétrico" />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="categoria">Categoria</Label>
+          <select id="categoria" value={form.categoria} onChange={alterar("categoria")} required className={campoSelect}>
+            <option value="" disabled>
+              Escolha
+            </option>
+            {categorias.map((categoria) => (
+              <option key={categoria.apiId} value={categoria.apiId}>
+                {categoria.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="localizacao">Cidade de atendimento</Label>
+          <Input id="localizacao" value={form.localizacao} onChange={alterar("localizacao")} maxLength={200} placeholder="Ex.: Fortaleza, CE" />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="tipo_preco">Preço</Label>
+          <select id="tipo_preco" value={form.tipo_preco} onChange={alterar("tipo_preco")} className={campoSelect}>
+            <option value="fixo">A partir de um valor</option>
+            <option value="a_combinar">A combinar</option>
+          </select>
+        </div>
+        {form.tipo_preco === "fixo" && (
+          <div className="space-y-1.5">
+            <Label htmlFor="preco">Valor (R$)</Label>
+            <Input id="preco" type="number" min="0" step="0.01" value={form.preco ?? ""} onChange={alterar("preco")} required />
+          </div>
+        )}
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="descricao">Descrição</Label>
+          <Textarea id="descricao" value={form.descricao} onChange={alterar("descricao")} rows={3} required placeholder="O que está incluso, materiais, prazos..." />
+        </div>
+        <label className="flex items-center gap-2 text-sm text-foreground/85 sm:col-span-2">
+          <input type="checkbox" checked={form.ativo} onChange={alterar("ativo")} className="h-4 w-4 accent-[hsl(var(--primary))]" />
+          Visível na busca
+        </label>
+      </div>
+      {salvar.isError && <p className="text-xs text-destructive">{mensagemDeErro(salvar.error)}</p>}
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={salvar.isPending}>
+          {salvar.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+          Salvar serviço
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          Cancelar
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+function MyServicesCard({ user }) {
+  const queryClient = useQueryClient()
+  const categorias = useCategories().data || []
+  const [editando, setEditando] = useState(null) // null | "novo" | servico
+  const servicos = useQuery({
+    queryKey: ["my-services"],
+    queryFn: () => servicoService.meus().then((res) => res.data.results || res.data),
+  })
+
+  const remover = useMutation({
+    mutationFn: (id) => servicoService.remove(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-services"] })
+      queryClient.invalidateQueries({ queryKey: ["workers"] })
+    },
+  })
+
+  function aoSalvar() {
+    setEditando(null)
+    queryClient.invalidateQueries({ queryKey: ["my-services"] })
+    queryClient.invalidateQueries({ queryKey: ["workers"] })
+    queryClient.invalidateQueries({ queryKey: ["categories"] })
+  }
+
+  const nomeParaId = Object.fromEntries(categorias.map((c) => [c.name, c.apiId]))
+  const lista = servicos.data || []
+
+  return (
+    <Card id="meus-servicos">
+      <CardContent className="p-6 md:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-semibold">Meus serviços</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              É o que os clientes veem no seu perfil e na busca.
+            </p>
+          </div>
+          {editando === null && (
+            <Button size="sm" onClick={() => setEditando("novo")}>
+              <PlusCircle className="h-4 w-4" />
+              Novo serviço
+            </Button>
+          )}
+        </div>
+
+        <div className="mt-5 space-y-3">
+          {editando === "novo" && (
+            <ServiceForm
+              categorias={categorias}
+              cidadePadrao={user.city}
+              onCancel={() => setEditando(null)}
+              onSaved={aoSalvar}
+            />
+          )}
+
+          {servicos.isLoading ? (
+            <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Carregando serviços...
+            </div>
+          ) : lista.length === 0 && editando !== "novo" ? (
+            <div className="rounded-2xl border border-dashed border-foreground/15 px-4 py-8 text-center text-sm text-muted-foreground">
+              Você ainda não publicou serviços. Publique o primeiro para aparecer na busca.
+            </div>
+          ) : (
+            lista.map((servico) =>
+              editando?.id === servico.id ? (
+                <ServiceForm
+                  key={servico.id}
+                  categorias={categorias}
+                  inicial={{
+                    ...servico,
+                    categoria: nomeParaId[servico.categoria] ?? "",
+                    preco: servico.preco ?? "",
+                  }}
+                  onCancel={() => setEditando(null)}
+                  onSaved={aoSalvar}
+                />
+              ) : (
+                <div
+                  key={servico.id}
+                  className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-foreground/[0.07] bg-foreground/[0.025] p-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="text-sm font-semibold text-foreground">{servico.titulo}</p>
+                      {!servico.ativo && <Badge variant="outline">Oculto</Badge>}
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {servico.categoria}
+                      {servico.localizacao ? ` · ${servico.localizacao}` : ""} ·{" "}
+                      {formatarPreco(servico.preco)}
+                    </p>
+                  </div>
+                  <div className="flex gap-1">
+                    <Button size="icon" variant="ghost" aria-label="Editar serviço" onClick={() => setEditando(servico)}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Remover serviço"
+                      disabled={remover.isPending}
+                      onClick={() => {
+                        if (window.confirm("Remover este serviço? Se ele já tiver pedidos, ficará apenas oculto.")) {
+                          remover.mutate(servico.id)
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              )
+            )
+          )}
+          {remover.isError && <p className="text-xs text-destructive">{mensagemDeErro(remover.error)}</p>}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+function QuickActions({ isWorker, userId }) {
   const actions = isWorker
     ? [
-        { icon: PlusCircle, label: "Criar um novo anúncio", to: "/perfil" },
-        { icon: MessageCircle, label: "Responder solicitações", to: "/perfil" },
+        { icon: PlusCircle, label: "Publicar um serviço", to: "#meus-servicos" },
+        { icon: Eye, label: "Ver meu perfil público", to: `/profissional/${userId}` },
         { icon: UserRound, label: "Atualizar meu perfil", to: "/perfil" },
-        { icon: Eye, label: "Ver como cliente", to: "/buscar" },
+        { icon: Search, label: "Ver a busca como cliente", to: "/buscar" },
       ]
     : [
         { icon: Search, label: "Buscar profissionais", to: "/buscar" },
-        { icon: Briefcase, label: "Meus serviços", to: "/dashboard" },
-        { icon: Heart, label: "Perfis salvos", to: "/buscar" },
         { icon: UserRound, label: "Editar meu perfil", to: "/perfil" },
       ]
 
@@ -244,31 +556,47 @@ function QuickActions({ isWorker }) {
       <CardContent className="p-6">
         <h2 className="font-display text-sm font-semibold">Ações rápidas</h2>
         <div className="mt-4 space-y-1.5">
-          {actions.map(({ icon: Icon, label, to }) => (
-            <Link
-              key={label}
-              to={to}
-              className="group flex items-center gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-xs font-medium text-muted-foreground transition-all duration-300 hover:border-foreground/10 hover:bg-foreground/[0.05] hover:text-foreground"
-            >
-              <span className="grid h-8 w-8 place-items-center rounded-lg border border-foreground/10 bg-foreground/[0.04] text-primary/80 transition-colors group-hover:border-primary/30 group-hover:text-primary">
-                <Icon className="h-3.5 w-3.5" />
-              </span>
-              {label}
-              <ArrowUpRight className="ml-auto h-3.5 w-3.5 opacity-0 transition-all duration-300 group-hover:translate-x-0.5 group-hover:opacity-100" />
-            </Link>
-          ))}
+          {actions.map(({ icon: Icon, label, to }) => {
+            const classe =
+              "group flex items-center gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-xs font-medium text-muted-foreground transition-all duration-300 hover:border-foreground/10 hover:bg-foreground/[0.05] hover:text-foreground"
+            const conteudo = (
+              <>
+                <span className="grid h-8 w-8 place-items-center rounded-lg border border-foreground/10 bg-foreground/[0.04] text-primary/80 transition-colors group-hover:border-primary/30 group-hover:text-primary">
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
+                {label}
+                <ArrowUpRight className="ml-auto h-3.5 w-3.5 opacity-0 transition-all duration-300 group-hover:translate-x-0.5 group-hover:opacity-100" />
+              </>
+            )
+            return to.startsWith("#") ? (
+              <a key={label} href={to} className={classe}>
+                {conteudo}
+              </a>
+            ) : (
+              <Link key={label} to={to} className={classe}>
+                {conteudo}
+              </Link>
+            )
+          })}
         </div>
       </CardContent>
     </Card>
   )
 }
 
-function ProfileProgress() {
-  const completion = 72
+function ProfileProgress({ user, isWorker }) {
+  const itens = [
+    Boolean(user.phone),
+    Boolean(user.city),
+    (user.bio || "").trim().length >= 40,
+    Boolean(user.photoUrl),
+    ...(isWorker ? [Boolean(user.profession)] : []),
+  ]
+  const completion = Math.round((itens.filter(Boolean).length / itens.length) * 100)
+  if (completion === 100) return null
 
   return (
     <Card className="relative overflow-hidden border-primary/15">
-      <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-primary/15 blur-3xl" />
       <CardContent className="relative p-6">
         <div className="flex items-center gap-4">
           <div
@@ -282,11 +610,11 @@ function ProfileProgress() {
             </div>
           </div>
           <div>
-            <p className="text-sm font-semibold text-foreground">
-              Seu perfil está quase lá
-            </p>
+            <p className="text-sm font-semibold text-foreground">Complete seu perfil</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-              Adicione fotos do portfólio para aparecer melhor nas buscas.
+              {isWorker
+                ? "Foto, profissão e uma boa descrição passam mais confiança."
+                : "Telefone e cidade ajudam o profissional a te atender."}
             </p>
           </div>
         </div>
@@ -301,129 +629,42 @@ function ProfileProgress() {
   )
 }
 
-function NextServiceCard() {
-  return (
-    <Card className="relative overflow-hidden">
-      <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-fiery-terracotta/15 blur-3xl" />
-      <CardContent className="relative p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-sm font-semibold">Próximo serviço</h2>
-          <Badge variant="default">Confirmado</Badge>
-        </div>
-
-        <div className="mt-4 flex items-center gap-3">
-          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-primary/20 bg-primary/10 text-center">
-            <span className="font-display text-lg font-bold leading-none text-primary">
-              12
-            </span>
-            <span className="text-[9px] uppercase tracking-wider text-muted-foreground">
-              out
-            </span>
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">Pintura da sala</p>
-            <p className="truncate text-[11px] text-muted-foreground">
-              Mariana Souza · 09:00
-            </p>
-            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-              <Clock3 className="h-3 w-3" />2 horas estimadas
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 flex gap-2">
-          <Button size="sm" variant="outline" className="flex-1">
-            <MessageCircle className="h-3.5 w-3.5" />
-            Mensagem
-          </Button>
-          <Button size="sm" className="flex-1" asChild>
-            <Link to="/buscar">Detalhes</Link>
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
-
-function PerformanceCard() {
-  return (
-    <Card>
-      <CardContent className="p-6 md:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="font-display text-lg font-semibold">
-              Desempenho da semana
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Pedidos recebidos nos últimos 7 dias
-            </p>
-          </div>
-          <Badge variant="success">
-            <TrendingUp className="h-3 w-3" />
-            +18% vs. semana anterior
-          </Badge>
-        </div>
-
-        <div className="mt-7 flex h-40 items-end gap-2 sm:gap-3">
-          {WEEK.map((item) => (
-            <div
-              key={item.day}
-              className="group flex h-full flex-1 flex-col items-center"
-            >
-              <div className="relative flex w-full flex-1 items-end">
-                <span className="absolute inset-x-0 -top-5 text-center text-[10px] font-medium text-muted-foreground opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                  {Math.max(1, Math.round(item.value / 10))}
-                </span>
-                <div
-                  className="w-full rounded-t-xl bg-gradient-to-t from-golden-orange/30 via-golden-orange/70 to-fiery-terracotta transition-all duration-500 group-hover:brightness-125"
-                  style={{ height: `${item.value}%` }}
-                />
-              </div>
-              <span className="mt-2 text-[10px] text-muted-foreground">
-                {item.day}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          {[
-            { label: "Visitas ao perfil", value: "248" },
-            { label: "Taxa de resposta", value: "96%" },
-            { label: "Tempo médio", value: "1h 12m" },
-          ].map((metric) => (
-            <div
-              key={metric.label}
-              className="rounded-xl border border-foreground/[0.07] bg-foreground/[0.03] px-3 py-3"
-            >
-              <p className="font-display text-lg font-bold text-foreground">
-                {metric.value}
-              </p>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">
-                {metric.label}
-              </p>
-            </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
-
 export default function Dashboard() {
   const { user } = useAuth()
   const isWorker = user?.userType === "worker"
   const firstName = user?.name?.split(" ")[0] || "visitante"
 
-  const today = new Intl.DateTimeFormat("pt-BR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  }).format(new Date())
-  const formattedDate = today.charAt(0).toUpperCase() + today.slice(1)
+  const contratos = useQuery({
+    queryKey: ["contracts"],
+    queryFn: () => contractService.list().then((res) => res.data.results || res.data),
+    refetchInterval: 60 * 1000,
+  })
 
-  const stats = isWorker ? WORKER_STATS : CLIENT_STATS
-  const activities = isWorker ? WORKER_REQUESTS : CLIENT_SERVICES
+  const lista = useMemo(() => contratos.data || [], [contratos.data])
+
+  const stats = useMemo(() => {
+    const recebidos = lista.filter((c) => c.papel === "profissional")
+    const feitos = lista.filter((c) => c.papel === "cliente")
+    if (isWorker) {
+      const notas = recebidos.filter((c) => c.avaliacao).map((c) => c.avaliacao.nota)
+      const media = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null
+      return [
+        { icon: Inbox, label: "Pedidos novos", value: recebidos.filter((c) => c.status === "pendente").length, hint: "Aguardando sua resposta", tone: "gold" },
+        { icon: Clock3, label: "Em andamento", value: recebidos.filter((c) => c.status === "aceita").length, hint: "Pedidos aceitos", tone: "tiger" },
+        { icon: CheckCircle2, label: "Concluídos", value: recebidos.filter((c) => c.status === "concluida").length, hint: "Pela plataforma", tone: "emerald" },
+        { icon: Star, label: "Avaliação média", value: media ? media.toFixed(1).replace(".", ",") : "—", hint: `${notas.length} ${notas.length === 1 ? "avaliação" : "avaliações"}`, tone: "terracotta" },
+      ]
+    }
+    return [
+      { icon: Send, label: "Pedidos enviados", value: feitos.length, hint: "Desde o cadastro", tone: "gold" },
+      { icon: Clock3, label: "Em aberto", value: feitos.filter((c) => ["pendente", "aceita"].includes(c.status)).length, hint: "Aguardando ou aceitos", tone: "tiger" },
+      { icon: CheckCircle2, label: "Concluídos", value: feitos.filter((c) => c.status === "concluida").length, hint: "Serviços finalizados", tone: "emerald" },
+      { icon: Star, label: "Avaliações feitas", value: feitos.filter((c) => c.avaliacao).length, hint: "Ajudam outros clientes", tone: "terracotta" },
+    ]
+  }, [lista, isWorker])
+
+  const today = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date())
+  const formattedDate = today.charAt(0).toUpperCase() + today.slice(1)
 
   return (
     <div className="shell py-8 sm:py-12">
@@ -432,10 +673,7 @@ export default function Dashboard() {
           <div className="flex items-center gap-4">
             <div className="rounded-full bg-gold-gradient p-[2px] shadow-glow">
               <Avatar className="h-16 w-16 border-2 border-background sm:h-[4.5rem] sm:w-[4.5rem]">
-                <AvatarImage
-                  src={user?.photoUrl || "https://i.pravatar.cc/150?img=12"}
-                  alt={user?.name}
-                />
+                {user?.photoUrl && <AvatarImage src={user.photoUrl} alt={user?.name} />}
                 <AvatarFallback className="text-xl">
                   {user?.name ? user.name.charAt(0) : <UserRound />}
                 </AvatarFallback>
@@ -447,12 +685,7 @@ export default function Dashboard() {
                 <Sparkles className="h-3.5 w-3.5 text-primary" />
                 {isWorker ? "Painel do profissional" : "Painel do contratante"}
               </span>
-              <h1 className="mt-3 font-display text-2xl font-bold sm:text-3xl">
-                Olá, {firstName}
-                <span className="ml-1 inline-block origin-bottom-right animate-float text-2xl">
-                  👋
-                </span>
-              </h1>
+              <h1 className="mt-3 font-display text-2xl font-bold sm:text-3xl">Olá, {firstName}</h1>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarDays className="h-3.5 w-3.5" />
@@ -460,218 +693,66 @@ export default function Dashboard() {
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Briefcase className="h-3.5 w-3.5" />
-                  {isWorker
-                    ? "Eletricista · São Paulo"
-                    : "Contratante · São Paulo"}
+                  {isWorker ? user?.profession || "Profissional" : "Contratante"}
+                  {user?.city ? ` · ${user.city}` : ""}
                 </span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" aria-label="Notificações" className="relative">
-              <Bell className="h-4 w-4" />
-              <span className="absolute right-2.5 top-2.5 h-1.5 w-1.5 rounded-full bg-fiery-terracotta shadow-[0_0_8px_rgba(217,93,57,0.9)]" />
-            </Button>
-            <Button asChild>
-              <Link to={isWorker ? "/perfil" : "/buscar"}>
-                {isWorker ? (
-                  <>
-                    <PlusCircle className="h-4 w-4" />
-                    Novo anúncio
-                  </>
-                ) : (
-                  <>
-                    <Search className="h-4 w-4" />
-                    Buscar profissionais
-                  </>
-                )}
+          <Button asChild>
+            {isWorker ? (
+              <a href="#meus-servicos">
+                <PlusCircle className="h-4 w-4" />
+                Novo serviço
+              </a>
+            ) : (
+              <Link to="/buscar">
+                <Search className="h-4 w-4" />
+                Buscar profissionais
               </Link>
-            </Button>
-          </div>
+            )}
+          </Button>
         </div>
       </Reveal>
 
       <div className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat, index) => (
-          <StatCard
-            key={stat.label}
-            {...stat}
-            delay={index * 70}
-          />
+          <StatCard key={stat.label} {...stat} delay={index * 70} />
         ))}
       </div>
-
-      {isWorker && (
-        <Reveal delay={120}>
-          <div className="glass mt-4 flex flex-col gap-3 rounded-2xl border-primary/15 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
-                <Eye className="h-4 w-4" />
-              </span>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Seu perfil apareceu{" "}
-                <span className="font-semibold text-foreground">248 vezes</span>{" "}
-                esta semana e recebeu{" "}
-                <span className="font-semibold text-foreground">12 contatos</span>.
-              </p>
-            </div>
-            <Button size="sm" variant="ghost" asChild>
-              <Link to="/perfil">
-                Ver meu perfil público
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </div>
-        </Reveal>
-      )}
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_20rem] xl:items-start">
         <div className="space-y-6">
           <Reveal delay={100}>
-            <Card>
-              <CardContent className="p-6 md:p-7">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="font-display text-lg font-semibold">
-                      {isWorker ? "Solicitações recentes" : "Meus serviços"}
-                    </h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {isWorker
-                        ? "Responda rápido para manter sua taxa de aprovação alta."
-                        : "Acompanhe o andamento de cada contratação."}
-                    </p>
-                  </div>
-                  <Button size="sm" variant="outline" asChild>
-                    <Link to={isWorker ? "/perfil" : "/buscar"}>
-                      Ver {isWorker ? "todas" : "serviços"}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                </div>
-
-                <ActivityList items={activities} />
-              </CardContent>
-            </Card>
+            <ContractsCard
+              contratos={lista}
+              isLoading={contratos.isLoading}
+              isError={contratos.isError}
+              error={contratos.error}
+              isWorker={isWorker}
+            />
           </Reveal>
 
-          {isWorker ? (
+          {isWorker && (
             <Reveal delay={150}>
-              <PerformanceCard />
-            </Reveal>
-          ) : (
-            <Reveal delay={150}>
-              <Card>
-                <CardContent className="p-6 md:p-7">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h2 className="font-display text-lg font-semibold">
-                        Recomendados para você
-                      </h2>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        Baseado nos serviços que você costuma contratar.
-                      </p>
-                    </div>
-                    <Button size="sm" variant="outline" asChild>
-                      <Link to="/buscar">
-                        Explorar todos
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </Button>
-                  </div>
-
-                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                    {[
-                      {
-                        name: "Carlos Pereira",
-                        role: "Eletricista profissional",
-                        rating: "4,8",
-                        city: "São Paulo",
-                        price: "R$ 60",
-                        photo: "https://i.pravatar.cc/100?img=12",
-                        id: 1,
-                      },
-                      {
-                        name: "Mariana Souza",
-                        role: "Pintora residencial",
-                        rating: "4,9",
-                        city: "Campinas",
-                        price: "R$ 45",
-                        photo: "https://i.pravatar.cc/100?img=47",
-                        id: 2,
-                      },
-                    ].map((pro) => (
-                      <Link
-                        key={pro.name}
-                        to={`/profissional/${pro.id}`}
-                        className="group flex items-center gap-3 rounded-2xl border border-foreground/[0.07] bg-foreground/[0.03] p-3.5 transition-all duration-300 hover:border-primary/30 hover:bg-foreground/[0.06]"
-                      >
-                        <Avatar className="h-11 w-11 border border-foreground/10">
-                          <AvatarImage src={pro.photo} alt={pro.name} />
-                          <AvatarFallback>{pro.name.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {pro.name}
-                          </p>
-                          <p className="truncate text-[11px] text-muted-foreground">
-                            {pro.role}
-                          </p>
-                          <p className="mt-1 flex items-center gap-1.5 text-[11px]">
-                            <Star className="h-3 w-3 fill-golden-orange text-golden-orange" />
-                            <span className="font-medium text-foreground/85">
-                              {pro.rating}
-                            </span>
-                            <span className="text-muted-foreground">
-                              · {pro.city}
-                            </span>
-                          </p>
-                        </div>
-                        <span className="text-sm font-semibold text-primary">
-                          {pro.price}
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+              <MyServicesCard user={user} />
             </Reveal>
           )}
         </div>
 
         <div className="space-y-4">
           <Reveal delay={130}>
-            <QuickActions isWorker={isWorker} />
+            <QuickActions isWorker={isWorker} userId={user?.id} />
           </Reveal>
-
-          {isWorker ? (
-            <Reveal delay={170}>
-              <ProfileProgress />
-            </Reveal>
-          ) : (
-            <Reveal delay={170}>
-              <NextServiceCard />
-            </Reveal>
-          )}
-
+          <Reveal delay={170}>
+            <ProfileProgress user={user} isWorker={isWorker} />
+          </Reveal>
           <Reveal delay={210}>
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center gap-2">
-                  <MessageCircle className="h-4 w-4 text-primary" />
-                  <h2 className="font-display text-sm font-semibold">
-                    Precisa de ajuda?
-                  </h2>
-                </div>
-                <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                  Nosso time responde em até 1 hora nos dias úteis. Conte com a
-                  gente em qualquer etapa.
-                </p>
-                <Button size="sm" variant="outline" className="mt-3 w-full">
-                  Falar com o suporte
-                </Button>
-              </CardContent>
-            </Card>
+            <div className="rounded-2xl border border-foreground/[0.07] bg-foreground/[0.025] px-5 py-4 text-[11px] leading-relaxed text-muted-foreground">
+              O telefone e o e-mail das duas partes aparecem aqui assim que um pedido é
+              aceito. O pagamento é combinado diretamente entre vocês.
+            </div>
           </Reveal>
         </div>
       </div>

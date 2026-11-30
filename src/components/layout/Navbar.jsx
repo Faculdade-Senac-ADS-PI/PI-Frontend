@@ -143,7 +143,7 @@ export function Navbar() {
                     <span className="block rounded-full bg-gold-gradient p-[2px] transition-transform duration-300 group-hover:scale-105">
                       <Avatar className="h-9 w-9 border-2 border-background">
                         <AvatarImage
-                          src={user.photoUrl || "https://i.pravatar.cc/100"}
+                          src={user.photoUrl || undefined}
                           alt={user.name}
                         />
                         <AvatarFallback>

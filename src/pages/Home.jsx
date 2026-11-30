@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import {
   ArrowRight,
@@ -6,17 +6,14 @@ import {
   BadgeCheck,
   CalendarCheck,
   CheckCircle2,
-  Clock3,
   MapPin,
   MousePointerClick,
-  Quote,
   Search,
   ShieldCheck,
   Sparkles,
   Star,
   TrendingUp,
   Users,
-  Wallet,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -24,17 +21,28 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { CategoryCard } from "@/components/shared/CategoryCard"
 import { WorkerCard } from "@/components/shared/WorkerCard"
 import { Reveal } from "@/components/shared/Reveal"
-import { StarRating } from "@/components/shared/StarRating"
-import { categories, workers } from "@/assets/data/mockData"
+import { useCategories, useStats, useWorkers } from "@/hooks/useWorkers"
+import { formatarNota, formatarPreco } from "@/api/adapters"
 
-const POPULAR = ["Eletricista", "Pintura", "Limpeza", "Montagem de móveis"]
+const POPULAR = ["Eletricista", "Pintura", "Limpeza", "Encanador"]
 
-const STATS = [
-  { icon: Users, value: "12 mil+", label: "profissionais ativos" },
-  { icon: Star, value: "4,9/5", label: "avaliação média" },
-  { icon: ShieldCheck, value: "98%", label: "contratações seguras" },
-  { icon: Clock3, value: "< 2h", label: "tempo médio de resposta" },
-]
+/** Números reais vindos da API (nada inventado). */
+function useRealStats() {
+  const { data } = useStats()
+  return useMemo(() => {
+    const numero = (valor) => (valor === undefined ? "…" : String(valor))
+    return [
+      { icon: Users, value: numero(data?.profissionais), label: "profissionais cadastrados" },
+      { icon: BadgeCheck, value: numero(data?.servicos), label: "serviços publicados" },
+      { icon: CheckCircle2, value: numero(data?.contratacoes_concluidas), label: "serviços concluídos" },
+      {
+        icon: Star,
+        value: data ? (data.nota_media ? `${formatarNota(data.nota_media)}/5` : "—") : "…",
+        label: data?.avaliacoes ? `média de ${data.avaliacoes} avaliações` : "avaliação média",
+      },
+    ]
+  }, [data])
+}
 
 const STEPS = [
   {
@@ -55,36 +63,19 @@ const STEPS = [
 ]
 
 const WORKER_BENEFITS = [
-  "Perfil profissional com portfólio e avaliações",
-  "Receba solicitações de clientes da sua região",
-  "Agenda e orçamentos organizados em um só painel",
+  "Perfil profissional com seus serviços e avaliações",
+  "Receba pedidos de clientes da sua região",
+  "Pedidos organizados em um só painel",
   "Destaque nas buscas conforme sua reputação cresce",
-]
-
-const TESTIMONIALS = [
-  {
-    name: "Renata Alves",
-    role: "Contratante · São Paulo",
-    photo: "https://i.pravatar.cc/100?img=44",
-    text: "Em menos de uma hora encontrei um eletricista excelente, com avaliações reais e preço justo. O painel facilitou demais o acompanhamento.",
-  },
-  {
-    name: "Rodrigo Santos",
-    role: "Marceneiro · São Paulo",
-    photo: "https://i.pravatar.cc/100?img=15",
-    text: "Meu perfil virou minha vitrine. Hoje recebo mais pedidos do que consigo atender e consigo organizar tudo pela plataforma.",
-  },
-  {
-    name: "Camila Ribeiro",
-    role: "Contratante · Campinas",
-    photo: "https://i.pravatar.cc/100?img=32",
-    text: "O que mais gostei foi a transparência: ver o histórico, a média de avaliações e responder rápido. Contratei com confiança.",
-  },
 ]
 
 function Hero() {
   const navigate = useNavigate()
   const [term, setTerm] = useState("")
+  const STATS = useRealStats()
+  const { data: stats } = useStats()
+  const { data: workers = [] } = useWorkers()
+  const extras = Math.max(0, (stats?.profissionais || 0) - Math.min(workers.length, 4))
 
   function handleSearch(event) {
     event.preventDefault()
@@ -112,9 +103,9 @@ function Hero() {
 
           <Reveal delay={170}>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Contrate profissionais autônomos verificados perto de você — ou
-              divulgue seu trabalho e receba pedidos todos os dias. Sem
-              complicação, com avaliações reais.
+              Contrate profissionais autônomos perto de você em Fortaleza e
+              região — ou divulgue seu trabalho e receba pedidos. Sem
+              complicação, com avaliações de quem realmente contratou.
             </p>
           </Reveal>
 
@@ -189,14 +180,20 @@ function Hero() {
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
                   </span>
-                  Profissionais online
+                  Profissionais na plataforma
                 </span>
                 <span className="rounded-full border border-foreground/10 bg-foreground/[0.06] px-2.5 py-1 text-[10px] text-muted-foreground">
-                  agora
+                  Fortaleza e região
                 </span>
               </div>
 
               <div className="mt-4 space-y-1.5">
+                {workers.length === 0 && (
+                  <p className="rounded-2xl border border-dashed border-foreground/15 px-4 py-6 text-center text-xs text-muted-foreground">
+                    Os primeiros profissionais aparecem aqui assim que publicarem
+                    seus serviços.
+                  </p>
+                )}
                 {workers.slice(0, 3).map((worker, index) => (
                   <Link
                     key={worker.id}
@@ -205,7 +202,7 @@ function Hero() {
                     style={{ animationDelay: `${index * 120}ms` }}
                   >
                     <Avatar className="h-11 w-11 border border-foreground/10">
-                      <AvatarImage src={worker.photo} alt={worker.name} />
+                      {worker.photo && <AvatarImage src={worker.photo} alt={worker.name} />}
                       <AvatarFallback>{worker.name.charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div className="min-w-0 flex-1">
@@ -213,20 +210,20 @@ function Hero() {
                         <p className="truncate text-sm font-semibold text-foreground">
                           {worker.name}
                         </p>
-                        {worker.verified && (
+                        {worker.completedCount > 0 && (
                           <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-primary" />
                         )}
                       </div>
                       <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
                         <MapPin className="h-3 w-3" />
-                        {worker.title} · {worker.city}
+                        {[worker.title, worker.city].filter(Boolean).join(" · ")}
                       </p>
                     </div>
                     <div className="text-right">
+                      <p className="text-[10px] text-muted-foreground">a partir de</p>
                       <p className="text-sm font-semibold text-foreground">
-                        R$ {worker.pricePerHour}
+                        {formatarPreco(worker.price)}
                       </p>
-                      <p className="text-[10px] text-muted-foreground">/hora</p>
                     </div>
                   </Link>
                 ))}
@@ -239,33 +236,37 @@ function Hero() {
                       key={worker.id}
                       className="h-8 w-8 border-2 border-background"
                     >
-                      <AvatarImage src={worker.photo} alt="" />
+                      {worker.photo && <AvatarImage src={worker.photo} alt="" />}
                       <AvatarFallback>{worker.name.charAt(0)}</AvatarFallback>
                     </Avatar>
                   ))}
-                  <span className="grid h-8 w-8 place-items-center rounded-full border-2 border-background bg-foreground/10 text-[10px] font-semibold text-foreground">
-                    +2k
-                  </span>
+                  {extras > 0 && (
+                    <span className="grid h-8 w-8 place-items-center rounded-full border-2 border-background bg-foreground/10 text-[10px] font-semibold text-foreground">
+                      +{extras}
+                    </span>
+                  )}
                 </div>
                 <span className="text-[11px] text-muted-foreground">
-                  contratando agora
+                  {stats ? `${stats.servicos} serviços publicados` : "carregando…"}
                 </span>
               </div>
             </div>
 
-            <div className="glass-strong absolute -right-3 top-8 hidden animate-float items-center gap-2.5 rounded-2xl px-3.5 py-2.5 sm:flex">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-gold-gradient text-primary-foreground shadow-glow">
-                <Star className="h-4 w-4 fill-current" />
-              </span>
-              <div>
-                <p className="font-display text-sm font-bold leading-none text-foreground">
-                  4,9/5
-                </p>
-                <p className="mt-1 text-[10px] text-muted-foreground">
-                  1,2 mil avaliações
-                </p>
+            {stats?.avaliacoes > 0 && (
+              <div className="glass-strong absolute -right-3 top-8 hidden animate-float items-center gap-2.5 rounded-2xl px-3.5 py-2.5 sm:flex">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-gold-gradient text-primary-foreground shadow-glow">
+                  <Star className="h-4 w-4 fill-current" />
+                </span>
+                <div>
+                  <p className="font-display text-sm font-bold leading-none text-foreground">
+                    {formatarNota(stats.nota_media)}/5
+                  </p>
+                  <p className="mt-1 text-[10px] text-muted-foreground">
+                    {stats.avaliacoes} {stats.avaliacoes === 1 ? "avaliação" : "avaliações"}
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="glass-strong absolute -left-4 bottom-14 hidden animate-float-slow items-center gap-2.5 rounded-2xl px-3.5 py-2.5 sm:flex [animation-delay:-3s]">
               <span className="grid h-9 w-9 place-items-center rounded-xl border border-emerald-400/25 bg-emerald-400/15 text-emerald-300">
@@ -273,10 +274,10 @@ function Hero() {
               </span>
               <div>
                 <p className="text-xs font-semibold leading-none text-foreground">
-                  Orçamento aprovado
+                  Pedido aceito
                 </p>
                 <p className="mt-1 text-[10px] text-muted-foreground">
-                  há 2 minutos
+                  contato liberado
                 </p>
               </div>
             </div>
@@ -326,6 +327,7 @@ function SectionHeader({ eyebrow, title, description, action }) {
 }
 
 function Categories() {
+  const { data: categories = [] } = useCategories()
   return (
     <section id="categorias" className="shell py-16 sm:py-20">
       <SectionHeader
@@ -345,15 +347,7 @@ function Categories() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {categories.map((category, index) => (
           <Reveal key={category.id} delay={index * 70}>
-            <CategoryCard
-              category={category}
-              index={index}
-              count={
-                workers.filter((worker) =>
-                  worker.categories.includes(category.id)
-                ).length
-              }
-            />
+            <CategoryCard category={category} index={index} count={category.count} />
           </Reveal>
         ))}
       </div>
@@ -362,6 +356,8 @@ function Categories() {
 }
 
 function FeaturedWorkers() {
+  const { data: workers = [] } = useWorkers()
+  if (workers.length === 0) return null
   return (
     <section className="relative py-16 sm:py-20">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-foreground/10 to-transparent" />
@@ -444,9 +440,8 @@ function ForWorkers() {
                 <span className="text-gradient">agenda cheia.</span>
               </h2>
               <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Crie seu perfil em minutos, mostre seu portfólio e receba
-                solicitações de clientes que já procuram exatamente o que você
-                faz.
+                Crie seu perfil em minutos, publique seus serviços e receba
+                pedidos de clientes que já procuram exatamente o que você faz.
               </p>
 
               <ul className="mt-7 grid gap-3 sm:grid-cols-2">
@@ -488,113 +483,48 @@ function ForWorkers() {
                     Nova solicitação
                   </span>
                   <span className="text-[10px] text-muted-foreground">
-                    agora
+                    exemplo do painel
                   </span>
                 </div>
 
                 <div className="mt-4 rounded-2xl border border-foreground/[0.07] bg-foreground/[0.035] p-4">
                   <div className="flex items-center gap-3">
                     <Avatar className="h-10 w-10">
-                      <AvatarImage src="https://i.pravatar.cc/100?img=44" alt="" />
-                      <AvatarFallback>R</AvatarFallback>
+                      <AvatarFallback>C</AvatarFallback>
                     </Avatar>
                     <div>
                       <p className="text-sm font-semibold text-foreground">
-                        Renata Alves
+                        Cliente
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        Instalação de 3 tomadas · Vila Mariana
+                        Instalação de 3 tomadas · Aldeota
                       </p>
                     </div>
                   </div>
                   <div className="mt-3 flex items-center justify-between rounded-xl bg-foreground/[0.04] px-3 py-2 text-xs">
-                    <span className="text-muted-foreground">Orçamento</span>
-                    <span className="font-semibold text-primary">R$ 280,00</span>
+                    <span className="text-muted-foreground">Serviço</span>
+                    <span className="font-semibold text-primary">a partir de R$ 80</span>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <span className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 py-2 text-center text-xs font-semibold text-emerald-300">
                       Aceitar
                     </span>
                     <span className="rounded-xl border border-foreground/10 bg-foreground/[0.04] py-2 text-center text-xs font-medium text-muted-foreground">
-                      Ver detalhes
+                      Recusar
                     </span>
                   </div>
                 </div>
 
-                <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                  {[
-                    { label: "Pedidos", value: "12" },
-                    { label: "Aprovação", value: "92%" },
-                    { label: "Nota", value: "4,9" },
-                  ].map((item) => (
-                    <div
-                      key={item.label}
-                      className="rounded-xl border border-foreground/[0.06] bg-foreground/[0.03] px-2 py-2.5"
-                    >
-                      <p className="font-display text-sm font-bold text-foreground">
-                        {item.value}
-                      </p>
-                      <p className="mt-0.5 text-[10px] text-muted-foreground">
-                        {item.label}
-                      </p>
-                    </div>
-                  ))}
-                </div>
               </div>
 
               <div className="glass-strong absolute -right-3 -top-6 hidden animate-float-slow items-center gap-2 rounded-2xl px-3 py-2 text-[11px] font-medium text-foreground sm:flex [animation-delay:-4s]">
-                <Wallet className="h-3.5 w-3.5 text-primary" />
-                Recebimento garantido
+                <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                Contato liberado após o aceite
               </div>
             </div>
           </div>
         </div>
       </Reveal>
-    </section>
-  )
-}
-
-function Testimonials() {
-  return (
-    <section className="shell py-16 sm:py-20">
-      <SectionHeader
-        eyebrow="Histórias reais"
-        title="Quem usa, recomenda"
-        description="Contratantes e profissionais que já transformaram a forma de trabalhar."
-      />
-
-      <div className="grid gap-4 md:grid-cols-3">
-        {TESTIMONIALS.map((testimonial, index) => (
-          <Reveal key={testimonial.name} delay={index * 110}>
-            <div className="glass-card group relative h-full p-6">
-              <Quote className="h-7 w-7 text-primary/40 transition-colors duration-500 group-hover:text-primary/70" />
-              <p className="mt-4 text-sm leading-relaxed text-foreground/85">
-                “{testimonial.text}”
-              </p>
-              <div className="mt-6 flex items-center gap-3 border-t border-foreground/[0.07] pt-5">
-                <Avatar className="h-10 w-10 border border-foreground/10">
-                  <AvatarImage src={testimonial.photo} alt={testimonial.name} />
-                  <AvatarFallback>{testimonial.name.charAt(0)}</AvatarFallback>
-                </Avatar>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    {testimonial.name}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {testimonial.role}
-                  </p>
-                </div>
-                <StarRating
-                  rating={5}
-                  showValue={false}
-                  starClassName="h-3 w-3"
-                  className="ml-auto"
-                />
-              </div>
-            </div>
-          </Reveal>
-        ))}
-      </div>
     </section>
   )
 }
@@ -617,8 +547,8 @@ function FinalCta() {
               <span className="text-gradient">com uma busca.</span>
             </h2>
             <p className="mt-4 text-sm text-muted-foreground sm:text-base">
-              Junte-se a milhares de pessoas que contratam e oferecem serviços
-              com mais confiança.
+              Faça parte da rede de serviços de Fortaleza e região: contrate e
+              ofereça serviços com mais confiança.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Button size="lg" asChild>
@@ -653,7 +583,6 @@ export default function Home() {
       <FeaturedWorkers />
       <HowItWorks />
       <ForWorkers />
-      <Testimonials />
       <FinalCta />
     </>
   )

@@ -262,9 +262,9 @@ projetointegrador/
 │   ├── lib/
 │   │   └── utils.js         # Função auxiliar do shadcn
 │   │
-│   ├── assets/
-│   │   └── data/
-│   │       └── mockData.js  # DADOS DE EXEMPLO para o site funcionar sem API
+│   ├── api/
+│   │   ├── client.js        # Conexão com a API (token JWT, erros)
+│   │   └── adapters.js      # Converte os dados da API para as telas
 │   │
 │   └── pages/               # Uma pasta = uma tela (rota) do site
 │       ├── Home.jsx
@@ -297,7 +297,8 @@ Essas seções são componentes dentro da página (`Hero`, `Categories`,
 
 - Lê a categoria da URL (`/buscar/categoria/eletrica`).
 - Lê o texto de busca da URL (`/buscar?search=encanador`).
-- Filtra os dados de `mockData.js` e monta a grade de `<WorkerCard>`.
+- Carrega os profissionais da API (`GET /profissionais/`), filtra por cidade,
+  nota e texto e monta a grade de `<WorkerCard>`.
 - Para testar a busca, digite algo no campo (ex.: "eletricista").
 
 ### 5.3 Página do profissional (`WorkerDetail.jsx`)
@@ -323,78 +324,54 @@ Essas seções são componentes dentro da página (`Hero`, `Categories`,
 
 ---
 
-## 6. Dados de exemplo (mock) — o site funciona sem o back-end
+## 6. Dados reais da API
 
-O arquivo `src/assets/data/mockData.js` contém categorias e profissionais de
-exemplo. Assim, o site "funciona" mesmo antes de a API existir.
+O site não usa mais dados de exemplo: tudo vem da API Django
+(repositório `PI-Backend`). Para ver profissionais na busca localmente, rode
+no back-end `python manage.py popular_demo` (cria perfis fictícios de
+Fortaleza, marcados como "demonstração").
 
-- `categories` → lista de categorias (Elétrica, Hidráulica, Pintura...).
-- `workers` → lista de profissionais com foto, avaliação, preço etc.
-- `getMockWorkers(categoryId)` e `getMockWorkerById(id)` → filtram/consultam.
-
-**Quando conectar o back-end de verdade**, basta trocar essas funções pelas
-chamadas via React Query (que já estão prontas em `src/hooks/useWorkers.js`).
-As páginas continuarão funcionando sem precisar mudar a estrutura da tela.
+| Arquivo | Papel |
+| --- | --- |
+| `src/api/client.js` | Axios com o token JWT, renovação automática do token e mensagens de erro |
+| `src/api/adapters.js` | Converte a resposta da API (em português) para o formato das telas |
+| `src/hooks/useWorkers.js` | Consultas com React Query: profissionais, categorias e estatísticas |
+| `src/contexts/AuthContext.jsx` | Login, cadastro, perfil, foto e exclusão de conta |
 
 ---
 
-## 7. Conectando ao back-end Python
+## 7. Conectando ao back-end
 
-O back-end será outro repositório, com uma API em Python. Para conectar este
-front-end à API, siga estes passos:
-
-1. Crie um arquivo chamado `.env` na raiz do projeto (copie do exemplo):
+1. Rode a API (`python manage.py runserver` no PI-Backend, porta 8000).
+2. Crie o arquivo `.env` a partir do exemplo e confira o endereço:
 
 ```bash
 cp .env.example .env
 ```
 
-2. Edite o `.env` indicando o endereço da API:
-
 ```env
-VITE_API_URL=http://localhost:8000/api
+VITE_API_URL=http://localhost:8000/api/v1
 ```
 
-3. Garanta que a API devolva os dados com a **mesma estrutura** usada no
-   front-end. Exemplos de contratos esperados (formato JSON):
+3. `npm run dev` e abra <http://localhost:5173>. A API já aceita esse
+   endereço no CORS.
 
-```jsonc
-// POST /api/auth/login
-// body: { "email": "...", "password": "..." }
-// resposta esperada:
-{
-  "token": "seu-token-aqui",
-  "user": {
-    "name": "João",
-    "email": "joao@email.com",
-    "userType": "worker",      // "client" | "worker"
-    "city": "São Paulo"
-  }
-}
+Rotas usadas pelo site:
 
-// GET /api/workers
-// resposta esperada: uma lista de objetos assim:
-{
-  "id": 1,
-  "name": "Carlos Pereira",
-  "photo": "https://.../foto.jpg",
-  "title": "Eletricista profissional",
-  "description": "Serviços de elétrica...",
-  "categories": ["eletrica"],
-  "rating": 4.8,
-  "reviewsCount": 42,
-  "pricePerHour": 60,
-  "city": "São Paulo",
-  "yearsExperience": 12,
-  "verified": true
-}
-```
+| Tela | Rotas da API |
+| --- | --- |
+| Login / cadastro | `POST /auth/login/`, `POST /auth/register/`, `GET /auth/profile/` |
+| Início e busca | `GET /profissionais/`, `GET /categorias/`, `GET /estatisticas/` |
+| Perfil do profissional | `GET /profissionais/{id}/`, `POST /contratacoes/` |
+| Painel | `GET /contratacoes/`, `POST /contratacoes/{id}/{acao}/`, `GET/POST/PATCH/DELETE /servicos/` |
+| Meu perfil | `PATCH /auth/profile/` (dados e foto), `DELETE /auth/profile/` |
 
-> **Dica importante:** alinhem os nomes dos campos do JSON com o time do
-> back-end. Este README é sua referência de contrato da API.
+### Publicação
 
-O arquivo `src/api/client.js` já envia o token (`Authorization: Bearer ...`)
-em todas as requisições, então o back-end só precisa verificar esse header.
+O site é publicado na **Vercel** (o `vercel.json` já configura o Vite e as
+rotas do React Router). Configure no painel a variável
+`VITE_API_URL=https://chamaserv-api.onrender.com/api/v1`. O passo a passo
+completo está no `DEPLOY.md` do repositório PI-Backend.
 
 ---
 
@@ -412,20 +389,17 @@ em todas as requisições, então o back-end só precisa verificar esse header.
 | ------------------------------------------ | --------------------------------------------------------------- |
 | `npm install` demora ou falha              | Verifique sua conexão e se o Node.js LTS está instalado.        |
 | A página não atualiza após salvar          | Confira se o terminal do `npm run dev` continua rodando.        |
-| Site abre, mas diz "rede/erro" na busca    | É o back-end — o front usa dados de exemplo, então volte para o normal. |
+| Site abre, mas diz "rede/erro" na busca    | A API não está rodando ou o `VITE_API_URL` está errado.        |
 | Componente não aparece                     | Verifique o nome do import (archivo/componente).                |
 
 ---
 
 ## 9. Próximos passos sugeridos (idéias de evolução)
 
-- Cadastro de anúncios/portfólio para os profissionais (formulário + fotos).
+- Portfólio com fotos dos trabalhos dos profissionais.
 - Chat entre cliente e profissional.
-- Avaliação de serviços concluídos.
-- Pagamentos simulados (integração futura).
-- Filtros extras na busca (preço máximo, avaliação mínima).
-- Tema escuro (as variáveis CSS já preveem isso — veja `.dark` em
-  `src/index.css`).
+- Recuperação de senha por e-mail.
+- Notificações por e-mail quando um pedido muda de status.
 
 ---
 

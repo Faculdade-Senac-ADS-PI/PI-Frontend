@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 import {
   ArrowRight,
   Eye,
@@ -40,6 +40,7 @@ const HIGHLIGHTS = [
 
 export default function Login() {
   const { login, loading } = useAuth()
+  const location = useLocation()
   const navigate = useNavigate()
   const [error, setError] = useState("")
   const [showPassword, setShowPassword] = useState(false)
@@ -55,7 +56,7 @@ export default function Login() {
     event.preventDefault()
     const result = await login(form.email, form.password)
     if (result.success) {
-      navigate("/dashboard")
+      navigate(location.state?.from || "/dashboard", { replace: true })
     } else {
       setError(result.message)
     }
@@ -113,25 +114,11 @@ export default function Login() {
           </div>
 
           <div className="relative mt-10 rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 backdrop-blur-xl">
-            <p className="text-xs leading-relaxed text-foreground/85">
-              “Em menos de uma hora encontrei um eletricista excelente. O painel
-              deixou tudo simples e transparente.”
+            <p className="text-xs font-semibold text-foreground">Seus dados protegidos</p>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+              Senhas guardadas com criptografia, acesso por token com validade curta e
+              telefone compartilhado só depois que um pedido é aceito, conforme a LGPD.
             </p>
-            <div className="mt-3 flex items-center gap-2.5">
-              <img
-                src="https://i.pravatar.cc/80?img=44"
-                alt=""
-                className="h-8 w-8 rounded-full border border-foreground/10 object-cover"
-              />
-              <div>
-                <p className="text-[11px] font-semibold text-foreground">
-                  Renata Alves
-                </p>
-                <p className="text-[10px] text-muted-foreground">
-                  Contratante · São Paulo
-                </p>
-              </div>
-            </div>
           </div>
         </Reveal>
 
@@ -173,15 +160,7 @@ export default function Login() {
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="password">Senha</Label>
-                    <a
-                      href="#"
-                      className="text-[11px] text-muted-foreground transition-colors hover:text-primary"
-                    >
-                      Esqueci minha senha
-                    </a>
-                  </div>
+                  <Label htmlFor="password">Senha</Label>
                   <div className="group relative">
                     <Lock className="field-icon" />
                     <Input
@@ -237,13 +216,13 @@ export default function Login() {
 
               <p className="mt-5 text-center text-[11px] leading-relaxed text-muted-foreground">
                 Ao entrar, você concorda com nossos{" "}
-                <a href="#" className="text-foreground/80 hover:text-primary">
+                <Link to="/termos" className="text-foreground/80 hover:text-primary">
                   Termos de uso
-                </a>{" "}
+                </Link>{" "}
                 e{" "}
-                <a href="#" className="text-foreground/80 hover:text-primary">
+                <Link to="/privacidade" className="text-foreground/80 hover:text-primary">
                   Política de privacidade
-                </a>
+                </Link>
                 .
               </p>
             </CardContent>

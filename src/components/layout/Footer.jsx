@@ -1,11 +1,9 @@
 import { Link } from "react-router-dom"
 import {
   ArrowUpRight,
-  AtSign,
-  Globe,
-  Mail,
+  BookOpen,
+  Code2,
   MapPin,
-  Send,
   ShieldCheck,
 } from "lucide-react"
 
@@ -26,9 +24,16 @@ const forWorkers = [
 ]
 
 const socials = [
-  { label: "Instagram", icon: AtSign, href: "#" },
-  { label: "LinkedIn", icon: Globe, href: "#" },
-  { label: "Comunidade", icon: Send, href: "#" },
+  {
+    label: "Documentação do projeto",
+    icon: BookOpen,
+    href: "https://faculdade-senac-ads-pi.github.io/PI-Docs/",
+  },
+  {
+    label: "Código no GitHub",
+    icon: Code2,
+    href: "https://github.com/Faculdade-Senac-ADS-PI",
+  },
 ]
 
 export function Footer() {
@@ -47,9 +52,9 @@ export function Footer() {
             <Logo />
           </Link>
           <p className="mt-5 max-w-xs text-sm leading-relaxed text-muted-foreground">
-            Conectamos profissionais autônomos a quem precisa de serviços de
-            qualidade — com transparência, avaliações reais e contratação
-            segura.
+            Conectamos profissionais autônomos a quem precisa de serviços em
+            Fortaleza e região — com transparência e avaliações de quem
+            realmente contratou.
           </p>
 
           <div className="mt-6 flex items-center gap-2">
@@ -58,6 +63,9 @@ export function Footer() {
                 key={label}
                 href={href}
                 aria-label={label}
+                title={label}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="grid h-10 w-10 place-items-center rounded-xl border border-foreground/10 bg-foreground/[0.04] text-muted-foreground transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
               >
                 <Icon className="h-4 w-4" />
@@ -65,13 +73,9 @@ export function Footer() {
             ))}
           </div>
 
-          <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1.5 text-xs text-emerald-300">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-            </span>
-            Todos os sistemas operacionais
-          </div>
+          <p className="mt-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs text-primary">
+            Projeto Integrador · ADS · Faculdade Senac CE
+          </p>
         </div>
 
         <div>
@@ -114,31 +118,29 @@ export function Footer() {
 
         <div>
           <h3 className="font-display text-sm font-semibold text-foreground">
-            Fale com a gente
+            Sobre o projeto
           </h3>
           <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
             <li className="flex items-start gap-2.5">
-              <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary/70" />
-              <a
-                href="mailto:contato@chamaserv.com.br"
-                className="transition-colors hover:text-foreground"
-              >
-                contato@chamaserv.com.br
-              </a>
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary/70" />
+              <Link to="/privacidade" className="transition-colors hover:text-foreground">
+                Privacidade e seus dados
+              </Link>
             </li>
             <li className="flex items-start gap-2.5">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary/70" />
-              São Paulo — SP
+              Fortaleza — CE
             </li>
           </ul>
 
           <div className="mt-5 rounded-2xl border border-foreground/[0.07] bg-foreground/[0.03] p-3.5">
             <div className="flex items-center gap-2 text-xs font-medium text-foreground">
               <ShieldCheck className="h-4 w-4 text-primary" />
-              Contratação protegida
+              Seus dados protegidos
             </div>
             <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-              Perfis verificados e histórico de avaliações em cada contratação.
+              Telefone só aparece depois do aceite e avaliações só de serviços
+              concluídos.
             </p>
           </div>
         </div>
@@ -150,12 +152,12 @@ export function Footer() {
             © {new Date().getFullYear()} ChamaServ — Projeto Integrador
           </p>
           <div className="flex items-center gap-5">
-            <a href="#" className="transition-colors hover:text-foreground">
+            <Link to="/privacidade" className="transition-colors hover:text-foreground">
               Privacidade
-            </a>
-            <a href="#" className="transition-colors hover:text-foreground">
+            </Link>
+            <Link to="/termos" className="transition-colors hover:text-foreground">
               Termos de uso
-            </a>
+            </Link>
             <a
               href="#top"
               className="inline-flex items-center gap-1 transition-colors hover:text-primary"

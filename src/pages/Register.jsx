@@ -31,12 +31,15 @@ import {
 } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 
+// Região metropolitana de Fortaleza (área de atuação inicial do ChamaServ)
 const CITIES = [
-  { value: "sao-paulo", label: "São Paulo" },
-  { value: "campinas", label: "Campinas" },
-  { value: "santos", label: "Santos" },
-  { value: "osasco", label: "Osasco" },
-  { value: "guarulhos", label: "Guarulhos" },
+  { value: "Fortaleza, CE", label: "Fortaleza" },
+  { value: "Caucaia, CE", label: "Caucaia" },
+  { value: "Maracanaú, CE", label: "Maracanaú" },
+  { value: "Eusébio, CE", label: "Eusébio" },
+  { value: "Aquiraz, CE", label: "Aquiraz" },
+  { value: "Maranguape, CE", label: "Maranguape" },
+  { value: "Pacatuba, CE", label: "Pacatuba" },
 ]
 
 const PERKS = [
@@ -268,8 +271,8 @@ export default function Register() {
                         id="password"
                         name="password"
                         type={showPassword ? "text" : "password"}
-                        placeholder="Mín. 6 caracteres"
-                        minLength={6}
+                        placeholder="Mín. 8 caracteres"
+                        minLength={8}
                         value={form.password}
                         onChange={handleChange}
                         autoComplete="new-password"
@@ -323,13 +326,13 @@ export default function Register() {
 
                 <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
                   Ao criar a conta, você concorda com nossos{" "}
-                  <a href="#" className="text-foreground/80 hover:text-primary">
+                  <Link to="/termos" className="text-foreground/80 hover:text-primary">
                     Termos de uso
-                  </a>{" "}
+                  </Link>{" "}
                   e{" "}
-                  <a href="#" className="text-foreground/80 hover:text-primary">
+                  <Link to="/privacidade" className="text-foreground/80 hover:text-primary">
                     Política de privacidade
-                  </a>
+                  </Link>
                   .
                 </p>
               </form>

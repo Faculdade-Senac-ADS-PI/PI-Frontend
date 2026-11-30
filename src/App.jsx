@@ -15,11 +15,14 @@ const WorkerDetail = lazy(() => import("@/pages/WorkerDetail"))
 const Profile = lazy(() => import("@/pages/Profile"))
 const Dashboard = lazy(() => import("@/pages/Dashboard"))
 const NotFound = lazy(() => import("@/pages/NotFound"))
+const Privacidade = lazy(() => import("@/pages/Legal").then((m) => ({ default: m.Privacidade })))
+const Termos = lazy(() => import("@/pages/Legal").then((m) => ({ default: m.Termos })))
 
 function ProtectedRoute({ children }) {
   const { user } = useAuth()
+  const location = useLocation()
   if (!user) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
   return children
 }
@@ -97,6 +100,8 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            <Route path="/privacidade" element={<Privacidade />} />
+            <Route path="/termos" element={<Termos />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

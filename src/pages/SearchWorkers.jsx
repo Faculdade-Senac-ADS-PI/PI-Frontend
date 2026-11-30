@@ -24,12 +24,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  categories,
-  getMockCategoryById,
-  getMockWorkers,
-  workers,
-} from "@/assets/data/mockData"
+import { useCategories, useWorkers } from "@/hooks/useWorkers"
+import { mensagemDeErro } from "@/api/client"
 import { cn } from "@/lib/utils"
 
 const RATING_FILTERS = [
@@ -51,13 +47,21 @@ export default function SearchWorkers() {
   const [filtersOpen, setFiltersOpen] = useState(false)
 
   const activeCategory = categoryId || null
+
+  // Carrega o catálogo uma vez e filtra no navegador (resposta instantânea).
+  // A API também aceita os mesmos filtros, caso o catálogo cresça.
+  const workersQuery = useWorkers()
+  const categoriesQuery = useCategories()
+  const workers = useMemo(() => workersQuery.data || [], [workersQuery.data])
+  const categories = useMemo(() => categoriesQuery.data || [], [categoriesQuery.data])
+
   const activeCategoryData = activeCategory
-    ? getMockCategoryById(activeCategory)
+    ? categories.find((category) => category.id === activeCategory) || null
     : null
 
   const cities = useMemo(
-    () => [...new Set(workers.map((worker) => worker.city))].sort(),
-    []
+    () => [...new Set(workers.map((worker) => worker.city).filter(Boolean))].sort(),
+    [workers]
   )
 
   const categoryCounts = useMemo(() => {
@@ -68,37 +72,41 @@ export default function SearchWorkers() {
           .length,
       ])
     )
-  }, [])
+  }, [categories, workers])
 
   const filteredWorkers = useMemo(() => {
     const term = search.trim().toLowerCase()
+    const contem = (texto) => (texto || "").toLowerCase().includes(term)
 
-    const result = getMockWorkers(activeCategory).filter((worker) => {
+    const result = workers.filter((worker) => {
+      const matchesCategory =
+        !activeCategory || worker.categories.includes(activeCategory)
       const matchesTerm =
         !term ||
-        worker.name.toLowerCase().includes(term) ||
-        worker.title.toLowerCase().includes(term) ||
-        worker.city.toLowerCase().includes(term) ||
-        worker.description.toLowerCase().includes(term)
+        contem(worker.name) ||
+        contem(worker.title) ||
+        contem(worker.city) ||
+        contem(worker.description)
 
       const matchesCity = city === "todas" || worker.city === city
-      const matchesRating = worker.rating >= minRating
+      const matchesRating = minRating === 0 || (worker.rating ?? 0) >= minRating
 
-      return matchesTerm && matchesCity && matchesRating
+      return matchesCategory && matchesTerm && matchesCity && matchesRating
     })
 
+    const preco = (worker, vazio) => worker.price ?? vazio
     if (sort === "rating") {
-      result.sort((a, b) => b.rating - a.rating)
+      result.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
     } else if (sort === "price-asc") {
-      result.sort((a, b) => a.pricePerHour - b.pricePerHour)
+      result.sort((a, b) => preco(a, Infinity) - preco(b, Infinity))
     } else if (sort === "price-desc") {
-      result.sort((a, b) => b.pricePerHour - a.pricePerHour)
+      result.sort((a, b) => preco(b, -1) - preco(a, -1))
     } else {
       result.sort((a, b) => b.reviewsCount - a.reviewsCount)
     }
 
     return result
-  }, [activeCategory, search, city, minRating, sort])
+  }, [workers, activeCategory, search, city, minRating, sort])
 
   function handleSubmitSearch(event) {
     event.preventDefault()
@@ -419,7 +427,26 @@ export default function SearchWorkers() {
             </div>
           )}
 
-          {filteredWorkers.length > 0 ? (
+          {workersQuery.isLoading ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div key={index} className="glass h-64 animate-pulse rounded-3xl" />
+              ))}
+            </div>
+          ) : workersQuery.isError ? (
+            <div className="glass flex flex-col items-center rounded-3xl px-6 py-16 text-center">
+              <h2 className="font-display text-lg font-semibold">
+                Não foi possível carregar os profissionais
+              </h2>
+              <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">
+                {mensagemDeErro(workersQuery.error)}
+              </p>
+              <Button variant="outline" className="mt-6" onClick={() => workersQuery.refetch()}>
+                <RotateCcw className="h-4 w-4" />
+                Tentar novamente
+              </Button>
+            </div>
+          ) : filteredWorkers.length > 0 ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {filteredWorkers.map((worker, index) => (
                 <Reveal key={worker.id} delay={Math.min(index, 6) * 60}>

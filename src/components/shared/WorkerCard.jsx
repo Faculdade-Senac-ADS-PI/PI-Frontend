@@ -4,17 +4,7 @@ import { ArrowUpRight, BadgeCheck, MapPin, Star } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-
-const CATEGORY_LABELS = {
-  eletrica: "Elétrica",
-  hidraulica: "Hidráulica",
-  pintura: "Pintura",
-  marcenaria: "Marcenaria",
-  reformas: "Reformas",
-  eletronicos: "Eletrônicos",
-  limpeza: "Limpeza",
-  informatica: "Informática",
-}
+import { formatarNota, formatarPreco } from "@/api/adapters"
 
 export function WorkerCard({ worker }) {
   return (
@@ -31,12 +21,15 @@ export function WorkerCard({ worker }) {
             <div className="relative shrink-0">
               <div className="rounded-full bg-gold-gradient p-[2px] shadow-glow transition-transform duration-500 group-hover:scale-105">
                 <Avatar className="h-14 w-14 border-2 border-background">
-                  <AvatarImage src={worker.photo} alt={worker.name} />
+                  {worker.photo && <AvatarImage src={worker.photo} alt={worker.name} />}
                   <AvatarFallback>{worker.name.charAt(0)}</AvatarFallback>
                 </Avatar>
               </div>
-              {worker.verified && (
-                <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-background bg-gold-gradient">
+              {worker.completedCount > 0 && (
+                <span
+                  title={`${worker.completedCount} serviço(s) concluído(s) pela plataforma`}
+                  className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-background bg-gold-gradient"
+                >
                   <BadgeCheck className="h-3.5 w-3.5 text-primary-foreground" />
                 </span>
               )}
@@ -50,19 +43,27 @@ export function WorkerCard({ worker }) {
                 {worker.title}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                <span className="flex items-center gap-1">
-                  <Star className="h-3.5 w-3.5 fill-golden-orange text-golden-orange" />
-                  <span className="font-semibold text-foreground">
-                    {worker.rating}
+                {worker.reviewsCount > 0 ? (
+                  <span className="flex items-center gap-1">
+                    <Star className="h-3.5 w-3.5 fill-golden-orange text-golden-orange" />
+                    <span className="font-semibold text-foreground">
+                      {formatarNota(worker.rating)}
+                    </span>
+                    <span className="text-muted-foreground">
+                      ({worker.reviewsCount})
+                    </span>
                   </span>
-                  <span className="text-muted-foreground">
-                    ({worker.reviewsCount})
+                ) : (
+                  <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                    Novo na plataforma
                   </span>
-                </span>
-                <span className="flex items-center gap-1 text-muted-foreground">
-                  <MapPin className="h-3.5 w-3.5" />
-                  {worker.city}
-                </span>
+                )}
+                {worker.city && (
+                  <span className="flex items-center gap-1 text-muted-foreground">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {worker.city}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -72,17 +73,27 @@ export function WorkerCard({ worker }) {
           </p>
 
           <div className="mt-4 flex flex-wrap gap-1.5">
-            {worker.categories.map((category) => (
-              <Badge key={category} variant="secondary">
-                {CATEGORY_LABELS[category] || category}
+            {worker.categoryDetails.map((category) => (
+              <Badge key={category.slug} variant="secondary">
+                {category.nome}
               </Badge>
             ))}
           </div>
 
           <div className="mt-auto pt-5 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-              {worker.yearsExperience} anos de experiência
+              <span
+                className={
+                  worker.acceptingRequests
+                    ? "h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"
+                    : "h-1.5 w-1.5 rounded-full bg-foreground/30"
+                }
+              />
+              {worker.yearsExperience
+                ? `${worker.yearsExperience} ${worker.yearsExperience === 1 ? "ano" : "anos"} de experiência`
+                : worker.acceptingRequests
+                  ? "Aceitando novos pedidos"
+                  : "Agenda pausada"}
             </span>
           </div>
         </CardContent>
@@ -93,10 +104,7 @@ export function WorkerCard({ worker }) {
               A partir de
             </span>
             <p className="font-display text-lg font-bold text-foreground">
-              R$ {worker.pricePerHour}
-              <span className="text-xs font-normal text-muted-foreground">
-                /hora
-              </span>
+              {formatarPreco(worker.price)}
             </p>
           </div>
           <span className="grid h-10 w-10 place-items-center rounded-full border border-foreground/10 bg-foreground/[0.05] text-muted-foreground transition-all duration-500 group-hover:border-primary/40 group-hover:bg-primary/15 group-hover:text-primary">

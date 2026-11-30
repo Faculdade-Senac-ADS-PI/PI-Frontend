@@ -1,123 +1,241 @@
 import { useState } from "react"
-import { Link, useParams } from "react-router-dom"
+import { Link, useLocation, useParams } from "react-router-dom"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowLeft,
   Award,
   BadgeCheck,
+  Briefcase,
   CalendarDays,
   CheckCircle2,
-  Clock3,
-  Heart,
+  Loader2,
   MapPin,
-  MessageCircle,
+  MessageSquareText,
   Share2,
   ShieldCheck,
-  Sparkles,
   Star,
-  ThumbsUp,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Card, CardContent } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
+import { Textarea } from "@/components/ui/textarea"
 import { Reveal } from "@/components/shared/Reveal"
 import { StarRating } from "@/components/shared/StarRating"
-import {
-  getMockCategoryById,
-  getMockWorkerById,
-} from "@/assets/data/mockData"
+import { PageSkeleton } from "@/components/shared/PageSkeleton"
+import { useWorker } from "@/hooks/useWorkers"
 import { useAuth } from "@/contexts/AuthContext"
+import { contractService, mensagemDeErro } from "@/api/client"
+import { formatarNota, formatarPreco, tempoRelativo } from "@/api/adapters"
 import { cn } from "@/lib/utils"
 
-const DISTRIBUTION = [
-  { stars: 5, ratio: 0.74 },
-  { stars: 4, ratio: 0.18 },
-  { stars: 3, ratio: 0.05 },
-  { stars: 2, ratio: 0.02 },
-  { stars: 1, ratio: 0.01 },
-]
-
-const REVIEWS = [
-  {
-    name: "Patrícia Mendes",
-    photo: "https://i.pravatar.cc/100?img=45",
-    rating: 5,
-    date: "há 3 dias",
-    text: "Serviço impecável do início ao fim. Chegou no horário, explicou cada etapa e deixou tudo limpo. Com certeza vou contratar novamente.",
-  },
-  {
-    name: "Eduardo Nunes",
-    photo: "https://i.pravatar.cc/100?img=13",
-    rating: 5,
-    date: "há 2 semanas",
-    text: "Orçamento justo e sem surpresas. Resolveu um problema que outros dois profissionais não conseguiram identificar. Recomendo muito.",
-  },
-  {
-    name: "Juliana Prado",
-    photo: "https://i.pravatar.cc/100?img=26",
-    rating: 4,
-    date: "há 1 mês",
-    text: "Muito atencioso e organizado. O trabalho ficou ótimo e o prazo foi cumprido. Só demorou um pouco para responder no primeiro contato.",
-  },
-]
-
-const SKILLS = {
-  eletrica: ["Instalações residenciais", "Quadros de energia", "Iluminação", "Manutenção preventiva"],
-  hidraulica: ["Caça-vazamentos", "Instalação de tubulação", "Torneiras e chuveiros", "Desentupimento"],
-  pintura: ["Pintura interna", "Pintura externa", "Acabamento fino", "Papel de parede"],
-  marcenaria: ["Móveis sob medida", "Restauração", "Reparos em madeira", "Projetos 3D"],
-  reformas: ["Alvenaria", "Revestimentos", "Pisos", "Gestão de obra"],
-  eletronicos: ["Troca de tela", "Reparo em placa", "Baterias", "Diagnóstico"],
-  limpeza: ["Limpeza pós-obra", "Limpeza pesada", "Organização", "Conservação"],
-  informatica: ["Manutenção de PCs", "Redes", "Instalação de software", "Recuperação de dados"],
+function NotFoundCard({ titulo, texto }) {
+  return (
+    <div className="shell py-24">
+      <div className="glass mx-auto max-w-lg rounded-3xl px-8 py-16 text-center">
+        <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-foreground/10 bg-foreground/[0.04] text-muted-foreground">
+          <Award className="h-7 w-7" />
+        </span>
+        <h1 className="mt-5 font-display text-2xl font-bold">{titulo}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{texto}</p>
+        <Button className="mt-6" asChild>
+          <Link to="/buscar">
+            <ArrowLeft className="h-4 w-4" />
+            Voltar para a busca
+          </Link>
+        </Button>
+      </div>
+    </div>
+  )
 }
 
-const DAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
+function RequestForm({ worker, user, selectedService, onSelectService }) {
+  const queryClient = useQueryClient()
+  const location = useLocation()
+  const [mensagem, setMensagem] = useState("")
+  const [enviado, setEnviado] = useState(null)
 
-export default function WorkerDetail() {
-  const { id } = useParams()
-  const { user } = useAuth()
-  const worker = getMockWorkerById(id)
+  const pedir = useMutation({
+    mutationFn: () =>
+      contractService.create({ servico: selectedService, mensagem }).then((res) => res.data),
+    onSuccess: (data) => {
+      setEnviado(data)
+      setMensagem("")
+      queryClient.invalidateQueries({ queryKey: ["contracts"] })
+    },
+  })
 
-  const [saved, setSaved] = useState(false)
-  const [requested, setRequested] = useState(false)
-  const [messageSent, setMessageSent] = useState(false)
-
-  if (!worker) {
+  if (!user) {
     return (
-      <div className="shell py-24">
-        <div className="glass mx-auto max-w-lg rounded-3xl px-8 py-16 text-center">
-          <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-foreground/10 bg-foreground/[0.04] text-muted-foreground">
-            <Award className="h-7 w-7" />
-          </span>
-          <h1 className="mt-5 font-display text-2xl font-bold">
-            Profissional não encontrado
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            O perfil que você procura não existe ou foi removido.
-          </p>
-          <Button className="mt-6" asChild>
-            <Link to="/buscar">
-              <ArrowLeft className="h-4 w-4" />
-              Voltar para a busca
-            </Link>
+      <div className="space-y-2">
+        <Button className="w-full" size="lg" asChild>
+          <Link to="/login" state={{ from: location.pathname }}>
+            Entre para contratar
+            <ArrowLeft className="h-4 w-4 rotate-180" />
+          </Link>
+        </Button>
+        <p className="text-center text-[11px] text-muted-foreground">
+          Crie uma conta grátis para solicitar este serviço.
+        </p>
+      </div>
+    )
+  }
+
+  if (user.id === worker.id) {
+    return (
+      <p className="rounded-xl border border-foreground/10 bg-foreground/[0.04] px-3 py-3 text-xs text-muted-foreground">
+        Este é o seu perfil público. Os pedidos que você receber aparecem no{" "}
+        <Link to="/dashboard" className="text-primary underline-offset-4 hover:underline">
+          painel
+        </Link>
+        .
+      </p>
+    )
+  }
+
+  if (!worker.acceptingRequests) {
+    return (
+      <p className="rounded-xl border border-foreground/10 bg-foreground/[0.04] px-3 py-3 text-xs text-muted-foreground">
+        {worker.name.split(" ")[0]} pausou o recebimento de novos pedidos no momento.
+      </p>
+    )
+  }
+
+  if (enviado) {
+    return (
+      <div className="animate-slide-down space-y-3 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-4 py-4 text-xs text-emerald-700 dark:text-emerald-300">
+        <p className="flex items-center gap-2 font-semibold">
+          <CheckCircle2 className="h-4 w-4" />
+          Pedido enviado
+        </p>
+        <p>
+          {worker.name.split(" ")[0]} vai analisar e responder pelo painel. O telefone de
+          contato aparece assim que o pedido for aceito.
+        </p>
+        <div className="flex gap-2">
+          <Button size="sm" asChild>
+            <Link to="/dashboard">Acompanhar no painel</Link>
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setEnviado(null)}>
+            Novo pedido
           </Button>
         </div>
       </div>
     )
   }
 
-  const categories = worker.categories
-    .map((categoryId) => getMockCategoryById(categoryId))
-    .filter(Boolean)
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        pedir.mutate()
+      }}
+    >
+      <div className="space-y-1.5">
+        <Label htmlFor="servico">Serviço</Label>
+        <select
+          id="servico"
+          value={selectedService || ""}
+          onChange={(event) => onSelectService(event.target.value)}
+          required
+          className="h-11 w-full rounded-xl border border-foreground/10 bg-foreground/[0.04] px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+        >
+          <option value="" disabled>
+            Escolha um serviço
+          </option>
+          {worker.services.map((servico) => (
+            <option key={servico.id} value={servico.id}>
+              {servico.title} · {formatarPreco(servico.price)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="mensagem">O que você precisa?</Label>
+        <Textarea
+          id="mensagem"
+          value={mensagem}
+          onChange={(event) => setMensagem(event.target.value)}
+          placeholder="Ex.: trocar o chuveiro do banheiro, de preferência no sábado de manhã."
+          minLength={10}
+          maxLength={1000}
+          rows={4}
+          required
+        />
+      </div>
+      {pedir.isError && (
+        <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          {mensagemDeErro(pedir.error)}
+        </p>
+      )}
+      <Button
+        type="submit"
+        className="w-full"
+        size="lg"
+        disabled={pedir.isPending || !selectedService || mensagem.trim().length < 10}
+      >
+        {pedir.isPending ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <CalendarDays className="h-4 w-4" />
+        )}
+        Solicitar orçamento
+      </Button>
+    </form>
+  )
+}
 
-  const skills = worker.categories
-    .flatMap((categoryId) => SKILLS[categoryId] || [])
-    .slice(0, 4)
+export default function WorkerDetail() {
+  const { id } = useParams()
+  const { user } = useAuth()
+  const { data: worker, isLoading, isError, error, refetch } = useWorker(id)
+  const [selectedService, setSelectedService] = useState(null)
+  const [copiado, setCopiado] = useState(false)
 
+  if (isLoading) return <PageSkeleton />
+
+  if (isError) {
+    if (error?.response?.status === 404) {
+      return (
+        <NotFoundCard
+          titulo="Profissional não encontrado"
+          texto="O perfil que você procura não existe ou foi removido."
+        />
+      )
+    }
+    return (
+      <div className="shell py-24 text-center">
+        <p className="text-sm text-muted-foreground">{mensagemDeErro(error)}</p>
+        <Button className="mt-4" variant="outline" onClick={() => refetch()}>
+          Tentar novamente
+        </Button>
+      </div>
+    )
+  }
+
+  const servicoEscolhido = selectedService || worker.services[0]?.id || null
   const firstName = worker.name.split(" ")[0]
+  const temAvaliacoes = worker.reviewsCount > 0
+  const totalDistribuicao = Object.values(worker.distribution || {}).reduce((a, b) => a + b, 0)
+
+  async function compartilhar() {
+    const url = window.location.href
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `${worker.name} no ChamaServ`, url })
+      } else {
+        await navigator.clipboard.writeText(url)
+        setCopiado(true)
+        window.setTimeout(() => setCopiado(false), 2000)
+      }
+    } catch {
+      // usuário cancelou o compartilhamento
+    }
+  }
 
   return (
     <div className="shell py-8 sm:py-12">
@@ -133,29 +251,14 @@ export default function WorkerDetail() {
             Voltar para a busca
           </Link>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSaved((value) => !value)}
-              aria-pressed={saved}
-              className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-all duration-300",
-                saved
-                  ? "border-fiery-terracotta/40 bg-fiery-terracotta/15 text-fiery-terracotta"
-                  : "border-foreground/10 bg-foreground/[0.04] text-muted-foreground hover:border-foreground/20 hover:text-foreground"
-              )}
-            >
-              <Heart className={cn("h-3.5 w-3.5", saved && "fill-current")} />
-              {saved ? "Salvo" : "Salvar"}
-            </button>
-            <button
-              type="button"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-foreground/10 bg-foreground/[0.04] px-3.5 text-xs font-medium text-muted-foreground transition-all duration-300 hover:border-foreground/20 hover:text-foreground"
-            >
-              <Share2 className="h-3.5 w-3.5" />
-              Compartilhar
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={compartilhar}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-foreground/10 bg-foreground/[0.04] px-3.5 text-xs font-medium text-muted-foreground transition-all duration-300 hover:border-foreground/20 hover:text-foreground"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            {copiado ? "Link copiado" : "Compartilhar"}
+          </button>
         </div>
       </Reveal>
 
@@ -168,11 +271,15 @@ export default function WorkerDetail() {
                 <div className="absolute -right-10 -top-16 h-52 w-52 rounded-full bg-golden-orange/25 blur-[70px]" />
                 <div className="absolute -bottom-20 left-16 h-44 w-44 rounded-full bg-fiery-terracotta/20 blur-[70px]" />
                 <div className="absolute right-5 top-5 flex items-center gap-2 rounded-full border border-white/15 bg-black/25 px-3 py-1.5 text-[11px] text-white/90 backdrop-blur-md">
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-                  </span>
-                  Disponível para novos serviços
+                  <span
+                    className={cn(
+                      "inline-flex h-2 w-2 rounded-full",
+                      worker.acceptingRequests ? "bg-emerald-400" : "bg-white/40"
+                    )}
+                  />
+                  {worker.acceptingRequests
+                    ? "Aceitando novos pedidos"
+                    : "Agenda pausada"}
                 </div>
               </div>
 
@@ -181,65 +288,63 @@ export default function WorkerDetail() {
                   <div className="flex items-end gap-4">
                     <div className="relative shrink-0 rounded-full bg-gold-gradient p-[3px] shadow-glow">
                       <Avatar className="h-24 w-24 border-4 border-background">
-                        <AvatarImage src={worker.photo} alt={worker.name} />
+                        {worker.photo && <AvatarImage src={worker.photo} alt={worker.name} />}
                         <AvatarFallback className="text-2xl">
                           {worker.name.charAt(0)}
                         </AvatarFallback>
                       </Avatar>
-                      {worker.verified && (
-                        <span className="absolute bottom-1 right-1 grid h-7 w-7 place-items-center rounded-full border-2 border-background bg-gold-gradient">
-                          <BadgeCheck className="h-4 w-4 text-primary-foreground" />
-                        </span>
-                      )}
                     </div>
 
                     <div className="pb-1">
                       <h1 className="font-display text-2xl font-bold sm:text-3xl">
                         {worker.name}
                       </h1>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {worker.title}
-                      </p>
+                      {worker.title && (
+                        <p className="mt-1 text-sm text-muted-foreground">{worker.title}</p>
+                      )}
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2 pb-1">
-                    {worker.verified && (
+                  {worker.completedCount > 0 && (
+                    <div className="flex flex-wrap gap-2 pb-1">
                       <Badge variant="success">
                         <BadgeCheck className="h-3 w-3" />
-                        Verificado
+                        {worker.completedCount}{" "}
+                        {worker.completedCount === 1 ? "serviço concluído" : "serviços concluídos"}
                       </Badge>
-                    )}
-                    <Badge variant="secondary">
-                      <Clock3 className="h-3 w-3" />
-                      Responde em ~1h
-                    </Badge>
-                  </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-                  <StarRating
-                    rating={worker.rating}
-                    reviews={worker.reviewsCount}
-                  />
-                  <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <MapPin className="h-4 w-4 text-primary/70" />
-                    {worker.city}
-                  </span>
-                  <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <Award className="h-4 w-4 text-primary/70" />
-                    {worker.yearsExperience} anos de experiência
-                  </span>
+                  {temAvaliacoes ? (
+                    <StarRating rating={worker.rating} reviews={worker.reviewsCount} />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Ainda sem avaliações</span>
+                  )}
+                  {worker.city && (
+                    <span className="flex items-center gap-1.5 text-muted-foreground">
+                      <MapPin className="h-4 w-4 text-primary/70" />
+                      {worker.city}
+                    </span>
+                  )}
+                  {worker.yearsExperience ? (
+                    <span className="flex items-center gap-1.5 text-muted-foreground">
+                      <Award className="h-4 w-4 text-primary/70" />
+                      {worker.yearsExperience}{" "}
+                      {worker.yearsExperience === 1 ? "ano" : "anos"} de experiência
+                    </span>
+                  ) : null}
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {categories.map((category) => (
-                    <Link key={category.id} to={`/buscar/categoria/${category.id}`}>
+                  {worker.categoryDetails.map((category) => (
+                    <Link key={category.slug} to={`/buscar/categoria/${category.slug}`}>
                       <Badge
                         variant="outline"
                         className="transition-colors hover:border-primary/40 hover:text-primary"
                       >
-                        {category.name}
+                        {category.nome}
                       </Badge>
                     </Link>
                   ))}
@@ -248,87 +353,67 @@ export default function WorkerDetail() {
             </Card>
           </Reveal>
 
-          <Reveal delay={120}>
-            <Card>
-              <CardContent className="p-6 md:p-7">
-                <h2 className="font-display text-lg font-semibold">
-                  Sobre o profissional
-                </h2>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  {worker.description}
-                </p>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  Atendo com horário marcado, orçamento transparente e garantia
-                  de acabamento. Trabalho com materiais de qualidade e mantenho
-                  você informado em cada etapa do serviço.
-                </p>
-
-                <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                  {[
-                    { icon: CheckCircle2, label: "Serviço com garantia" },
-                    { icon: CalendarDays, label: "Agenda flexível" },
-                    { icon: ThumbsUp, label: "98% de recomendação" },
-                  ].map(({ icon: Icon, label }) => (
-                    <div
-                      key={label}
-                      className="flex items-center gap-2.5 rounded-xl border border-foreground/[0.07] bg-foreground/[0.03] px-3 py-3 text-xs text-foreground/85"
-                    >
-                      <Icon className="h-4 w-4 shrink-0 text-primary" />
-                      {label}
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </Reveal>
+          {worker.description && (
+            <Reveal delay={120}>
+              <Card>
+                <CardContent className="p-6 md:p-7">
+                  <h2 className="font-display text-lg font-semibold">Sobre o profissional</h2>
+                  <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+                    {worker.description}
+                  </p>
+                </CardContent>
+              </Card>
+            </Reveal>
+          )}
 
           <Reveal delay={160}>
             <Card>
               <CardContent className="p-6 md:p-7">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-display text-lg font-semibold">
-                    Especialidades
-                  </h2>
-                  <Sparkles className="h-4 w-4 text-primary/60" />
+                  <h2 className="font-display text-lg font-semibold">Serviços oferecidos</h2>
+                  <Briefcase className="h-4 w-4 text-primary/60" />
                 </div>
 
-                <div className="mt-5 space-y-4">
-                  {skills.map((skill, index) => {
-                    const level = 96 - index * 7
+                <div className="mt-5 space-y-3">
+                  {worker.services.map((servico) => {
+                    const ativo = servico.id === servicoEscolhido
                     return (
-                      <div key={skill}>
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-foreground/85">{skill}</span>
-                          <span className="text-muted-foreground">{level}%</span>
+                      <div
+                        key={servico.id}
+                        className={cn(
+                          "rounded-2xl border p-4 transition-colors duration-300",
+                          ativo
+                            ? "border-primary/30 bg-primary/[0.06]"
+                            : "border-foreground/[0.07] bg-foreground/[0.025]"
+                        )}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-foreground">{servico.title}</p>
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                              {servico.category?.nome}
+                              {servico.location ? ` · ${servico.location}` : ""}
+                            </p>
+                          </div>
+                          <p className="font-display text-base font-bold text-foreground">
+                            {formatarPreco(servico.price)}
+                          </p>
                         </div>
-                        <div className="bar-track mt-2">
-                          <div
-                            className="bar-fill"
-                            style={{ width: `${level}%` }}
-                          />
-                        </div>
+                        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                          {servico.description}
+                        </p>
+                        {!ativo && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedService(servico.id)}
+                            className="mt-3 text-xs font-medium text-primary underline-offset-4 hover:underline"
+                          >
+                            Pedir este serviço
+                          </button>
+                        )}
                       </div>
                     )
                   })}
-                </div>
-
-                <Separator className="my-6" />
-
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Disponibilidade semanal
-                </h3>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {DAYS.map((day) => (
-                    <span
-                      key={day}
-                      className="rounded-xl border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-xs text-foreground/80"
-                    >
-                      {day}
-                    </span>
-                  ))}
-                  <span className="rounded-xl border border-foreground/[0.05] bg-foreground/[0.02] px-3 py-1.5 text-xs text-muted-foreground/50 line-through">
-                    Dom
-                  </span>
                 </div>
               </CardContent>
             </Card>
@@ -339,91 +424,107 @@ export default function WorkerDetail() {
               <CardContent className="p-6 md:p-7">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
-                    <h2 className="font-display text-lg font-semibold">
-                      Avaliações
-                    </h2>
+                    <h2 className="font-display text-lg font-semibold">Avaliações</h2>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      O que os clientes dizem sobre {firstName}
+                      Feitas por clientes depois de um serviço concluído
                     </p>
                   </div>
-                  <StarRating rating={worker.rating} showValue />
+                  {temAvaliacoes && <StarRating rating={worker.rating} showValue />}
                 </div>
 
-                <div className="mt-6 grid gap-6 sm:grid-cols-[10rem_1fr] sm:items-center">
-                  <div className="rounded-2xl border border-foreground/[0.07] bg-foreground/[0.03] px-4 py-5 text-center">
-                    <p className="font-display text-4xl font-extrabold">
-                      {worker.rating}
-                    </p>
-                    <StarRating
-                      rating={worker.rating}
-                      showValue={false}
-                      starClassName="h-3.5 w-3.5"
-                      className="mt-2 justify-center"
-                    />
-                    <p className="mt-2 text-[11px] text-muted-foreground">
-                      {worker.reviewsCount} avaliações
-                    </p>
+                {!temAvaliacoes ? (
+                  <div className="mt-6 flex items-center gap-3 rounded-2xl border border-dashed border-foreground/15 px-4 py-6 text-sm text-muted-foreground">
+                    <MessageSquareText className="h-5 w-5 shrink-0 text-primary/60" />
+                    {firstName} ainda não recebeu avaliações. Elas aparecem aqui depois que
+                    um serviço é concluído pela plataforma.
                   </div>
-
-                  <div className="space-y-2">
-                    {DISTRIBUTION.map(({ stars, ratio }) => (
-                      <div key={stars} className="flex items-center gap-3">
-                        <span className="flex w-8 items-center gap-1 text-[11px] text-muted-foreground">
-                          {stars}
-                          <Star className="h-2.5 w-2.5 fill-golden-orange text-golden-orange" />
-                        </span>
-                        <div className="bar-track h-2">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-golden-orange to-fiery-terracotta"
-                            style={{ width: `${ratio * 100}%` }}
-                          />
-                        </div>
-                        <span className="w-9 text-right text-[11px] text-muted-foreground">
-                          {Math.round(worker.reviewsCount * ratio)}
-                        </span>
+                ) : (
+                  <>
+                    <div className="mt-6 grid gap-6 sm:grid-cols-[10rem_1fr] sm:items-center">
+                      <div className="rounded-2xl border border-foreground/[0.07] bg-foreground/[0.03] px-4 py-5 text-center">
+                        <p className="font-display text-4xl font-extrabold">
+                          {formatarNota(worker.rating)}
+                        </p>
+                        <StarRating
+                          rating={worker.rating}
+                          showValue={false}
+                          starClassName="h-3.5 w-3.5"
+                          className="mt-2 justify-center"
+                        />
+                        <p className="mt-2 text-[11px] text-muted-foreground">
+                          {worker.reviewsCount}{" "}
+                          {worker.reviewsCount === 1 ? "avaliação" : "avaliações"}
+                        </p>
                       </div>
-                    ))}
-                  </div>
-                </div>
 
-                <div className="mt-6 space-y-3">
-                  {REVIEWS.map((review) => (
-                    <div
-                      key={review.name}
-                      className="rounded-2xl border border-foreground/[0.07] bg-foreground/[0.025] p-4 transition-colors duration-300 hover:border-foreground/15 hover:bg-foreground/[0.04]"
-                    >
-                      <div className="flex items-start gap-3">
-                        <Avatar className="h-9 w-9 border border-foreground/10">
-                          <AvatarImage src={review.photo} alt={review.name} />
-                          <AvatarFallback>{review.name.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-sm font-semibold text-foreground">
-                              {review.name}
-                            </p>
-                            <span className="text-[11px] text-muted-foreground">
-                              {review.date}
-                            </span>
-                          </div>
-                          <StarRating
-                            rating={review.rating}
-                            showValue={false}
-                            starClassName="h-3 w-3"
-                            className="mt-1"
-                          />
-                          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                            {review.text}
-                          </p>
-                        </div>
+                      <div className="space-y-2">
+                        {["5", "4", "3", "2", "1"].map((estrelas) => {
+                          const quantidade = worker.distribution?.[estrelas] || 0
+                          const proporcao = totalDistribuicao ? quantidade / totalDistribuicao : 0
+                          return (
+                            <div key={estrelas} className="flex items-center gap-3">
+                              <span className="flex w-8 items-center gap-1 text-[11px] text-muted-foreground">
+                                {estrelas}
+                                <Star className="h-2.5 w-2.5 fill-golden-orange text-golden-orange" />
+                              </span>
+                              <div className="bar-track h-2">
+                                <div
+                                  className="h-full rounded-full bg-gradient-to-r from-golden-orange to-fiery-terracotta"
+                                  style={{ width: `${proporcao * 100}%` }}
+                                />
+                              </div>
+                              <span className="w-9 text-right text-[11px] text-muted-foreground">
+                                {quantidade}
+                              </span>
+                            </div>
+                          )
+                        })}
                       </div>
                     </div>
-                  ))}
-                </div>
 
-                <Button variant="outline" className="mt-5 w-full">
-                  Ver todas as {worker.reviewsCount} avaliações
-                </Button>
+                    <div className="mt-6 space-y-3">
+                      {worker.reviews.map((review) => (
+                        <div
+                          key={review.id}
+                          className="rounded-2xl border border-foreground/[0.07] bg-foreground/[0.025] p-4"
+                        >
+                          <div className="flex items-start gap-3">
+                            <Avatar className="h-9 w-9 border border-foreground/10">
+                              {review.photo && <AvatarImage src={review.photo} alt={review.name} />}
+                              <AvatarFallback>{review.name.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-sm font-semibold text-foreground">
+                                  {review.name}
+                                </p>
+                                <span className="text-[11px] text-muted-foreground">
+                                  {tempoRelativo(review.date)}
+                                </span>
+                              </div>
+                              <StarRating
+                                rating={review.rating}
+                                showValue={false}
+                                starClassName="h-3 w-3"
+                                className="mt-1"
+                              />
+                              {review.service && (
+                                <p className="mt-1 text-[11px] text-muted-foreground">
+                                  {review.service}
+                                </p>
+                              )}
+                              {review.text && (
+                                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                                  {review.text}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
           </Reveal>
@@ -435,102 +536,23 @@ export default function WorkerDetail() {
               <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-primary/15 blur-3xl" />
               <CardContent className="relative p-6">
                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                  Valor estimado
+                  A partir de
                 </p>
-                <div className="mt-1 flex items-baseline gap-1.5">
-                  <span className="font-display text-4xl font-extrabold text-foreground">
-                    R$ {worker.pricePerHour}
-                  </span>
-                  <span className="text-sm text-muted-foreground">/hora</span>
-                </div>
+                <p className="mt-1 font-display text-4xl font-extrabold text-foreground">
+                  {formatarPreco(worker.price)}
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   O valor final é combinado direto com o profissional.
                 </p>
 
                 <Separator className="my-5" />
 
-                <div className="space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-muted-foreground">
-                      <Clock3 className="h-3.5 w-3.5 text-primary/70" />
-                      Tempo de resposta
-                    </span>
-                    <span className="font-medium text-foreground">
-                      cerca de 1 hora
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-muted-foreground">
-                      <MapPin className="h-3.5 w-3.5 text-primary/70" />
-                      Atendimento
-                    </span>
-                    <span className="font-medium text-foreground">
-                      {worker.city} e região
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-muted-foreground">
-                      <CalendarDays className="h-3.5 w-3.5 text-primary/70" />
-                      Próxima agenda
-                    </span>
-                    <span className="font-medium text-emerald-300">
-                      amanhã
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-5 space-y-2">
-                  {user ? (
-                    <>
-                      <Button
-                        className="w-full"
-                        size="lg"
-                        onClick={() => setRequested(true)}
-                        disabled={requested}
-                      >
-                        {requested ? (
-                          <>
-                            <CheckCircle2 className="h-4 w-4" />
-                            Solicitação enviada
-                          </>
-                        ) : (
-                          <>
-                            <CalendarDays className="h-4 w-4" />
-                            Solicitar orçamento
-                          </>
-                        )}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="w-full"
-                        onClick={() => setMessageSent(true)}
-                        disabled={messageSent}
-                      >
-                        <MessageCircle className="h-4 w-4" />
-                        {messageSent ? "Mensagem enviada" : "Enviar mensagem"}
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button className="w-full" size="lg" asChild>
-                        <Link to="/login">
-                          Entre para contratar
-                          <ArrowLeft className="h-4 w-4 rotate-180" />
-                        </Link>
-                      </Button>
-                      <p className="text-center text-[11px] text-muted-foreground">
-                        Crie uma conta grátis para solicitar este serviço.
-                      </p>
-                    </>
-                  )}
-                </div>
-
-                {requested && (
-                  <div className="mt-3 animate-slide-down rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3 py-2.5 text-[11px] text-emerald-300">
-                    {firstName} recebeu seu pedido e responderá em breve pelo
-                    painel.
-                  </div>
-                )}
+                <RequestForm
+                  worker={worker}
+                  user={user}
+                  selectedService={servicoEscolhido}
+                  onSelectService={setSelectedService}
+                />
               </CardContent>
             </Card>
           </Reveal>
@@ -540,20 +562,20 @@ export default function WorkerDetail() {
               <CardContent className="p-6">
                 <h3 className="flex items-center gap-2 font-display text-sm font-semibold">
                   <ShieldCheck className="h-4 w-4 text-primary" />
-                  Contratação protegida
+                  Como funciona
                 </h3>
                 <ul className="mt-4 space-y-3 text-xs text-muted-foreground">
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                    Perfil verificado pela plataforma
+                    Você descreve o que precisa e o profissional aceita ou recusa
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                    Histórico público de avaliações
+                    O telefone de contato só aparece depois do aceite
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                    Suporte em caso de imprevistos
+                    Avaliações só de quem teve o serviço concluído
                   </li>
                 </ul>
               </CardContent>
@@ -562,8 +584,8 @@ export default function WorkerDetail() {
 
           <Reveal delay={200}>
             <div className="rounded-2xl border border-foreground/[0.07] bg-foreground/[0.025] px-5 py-4 text-[11px] leading-relaxed text-muted-foreground">
-              Nunca faça pagamentos antecipados fora da plataforma. Combine tudo
-              pelo painel para manter seu histórico protegido.
+              O pagamento é combinado diretamente com o profissional. O ChamaServ não
+              processa pagamentos nem guarda dados financeiros.
             </div>
           </Reveal>
         </div>
