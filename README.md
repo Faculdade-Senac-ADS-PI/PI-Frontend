@@ -44,7 +44,7 @@ atualizada automaticamente. Você não precisa "recarregar" a página.
 ### O que é Vite?
 
 Vite é a ferramenta usada para **iniciar o projeto, exibi-lo no navegador e
-gerar a versão final** do site. Quando você roda `npm run dev`, o Vite abre o
+gerar a versão final** do site. Quando você roda `pnpm dev`, o Vite abre o
 site localmente e atualiza a tela automaticamente a cada mudança que você
 salva.
 
@@ -66,16 +66,33 @@ return <h1>Olá, {nome}!</h1>
 
 ## 2. Como rodar o projeto?
 
-Instale o **Node.js** (versão LTS) em https://nodejs.org. Depois, no terminal,
-dentro da pasta do projeto:
+Instale o **Node.js** (versão LTS) em https://nodejs.org.
+
+Este projeto usa o **pnpm** para instalar as dependências (em vez do `npm`, que
+vem junto com o Node). Ele é mais rápido, ocupa menos espaço no disco e não
+deixa o código usar bibliotecas que não estão declaradas no `package.json`.
+Para ativá-lo, rode **uma única vez** no computador:
+
+```bash
+corepack enable
+```
+
+> O `corepack` já vem com o Node e baixa sozinho a versão do pnpm fixada no
+> `package.json` (campo `"packageManager"`). Se der erro de permissão no
+> Windows, abra o terminal como administrador ou use `npm install -g pnpm`.
+
+Depois, no terminal, dentro da pasta do projeto:
 
 ```bash
 # 1. Instala todas as dependências (faz uma única vez)
-npm install
+pnpm install
 
 # 2. Inicia o servidor de desenvolvimento
-npm run dev
+pnpm dev
 ```
+
+> **Não use `npm install` neste projeto.** Ele cria um `package-lock.json`
+> que conflita com o `pnpm-lock.yaml`. Se ele aparecer, apague-o.
 
 O Vite mostrará um endereço (normalmente `http://localhost:5173`). Abra esse
 endereço no navegador. Ao editar qualquer arquivo, a página recarrega
@@ -85,10 +102,11 @@ Outros comandos úteis:
 
 | Comando          | O que faz                                      |
 | ---------------- | ---------------------------------------------- |
-| `npm run dev`    | Roda o site localmente (ambiente de desenvolvimento) |
-| `npm run build`  | Gera a versão final do site (pasta `dist/`)    |
-| `npm run preview`| Exibe a versão final gerada                    |
-| `npm run lint`   | Verifica o código em busca de problemas        |
+| `pnpm dev`       | Roda o site localmente (ambiente de desenvolvimento) |
+| `pnpm build`     | Gera a versão final do site (pasta `dist/`)    |
+| `pnpm preview`   | Exibe a versão final gerada                    |
+| `pnpm lint`      | Verifica o código em busca de problemas        |
+| `pnpm add <pacote>` | Instala uma nova biblioteca                 |
 
 ---
 
@@ -222,10 +240,10 @@ import { Button } from "@/components/ui/button"
 **Como adicionar um novo componente shadcn:**
 
 ```bash
-npx shadcn@latest add nome-do-componente
+pnpm dlx shadcn@latest add nome-do-componente
 ```
 
-Ex.: `npx shadcn@latest add dialog`. O comando cria o arquivo automaticamente
+Ex.: `pnpm dlx shadcn@latest add dialog`. O comando cria o arquivo automaticamente
 na pasta `src/components/ui/`. Você pode consultar a lista de componentes em:
 https://ui.shadcn.com/docs/components
 
@@ -353,7 +371,7 @@ cp .env.example .env
 VITE_API_URL=http://localhost:8000/api/v1
 ```
 
-3. `npm run dev` e abra <http://localhost:5173>. A API já aceita esse
+3. `pnpm dev` e abra <http://localhost:5173>. A API já aceita esse
    endereço no CORS.
 
 Rotas usadas pelo site:
@@ -378,7 +396,7 @@ completo está no `DEPLOY.md` do repositório PI-Backend.
 ## 8. Fluxo de trabalho para quem está aprendendo
 
 1. **Abra o projeto no editor** (VS Code).
-2. **Rode `npm run dev`** e mantenha o navegador aberto.
+2. **Rode `pnpm dev`** e mantenha o navegador aberto.
 3. **Ache o arquivo da página** que quer mudar (seção 3.1 mostra onde).
 4. **Mude algo simples** (um texto, uma cor) e salve — a tela atualiza na hora.
 5. Consulte este README sempre que tiver dúvida sobre onde está cada coisa.
@@ -387,8 +405,8 @@ completo está no `DEPLOY.md` do repositório PI-Backend.
 
 | Problema                                   | Solução                                                        |
 | ------------------------------------------ | --------------------------------------------------------------- |
-| `npm install` demora ou falha              | Verifique sua conexão e se o Node.js LTS está instalado.        |
-| A página não atualiza após salvar          | Confira se o terminal do `npm run dev` continua rodando.        |
+| `pnpm install` demora ou falha             | Verifique a conexão, o Node.js LTS e se rodou `corepack enable`. |
+| A página não atualiza após salvar          | Confira se o terminal do `pnpm dev` continua rodando.           |
 | Site abre, mas diz "rede/erro" na busca    | A API não está rodando ou o `VITE_API_URL` está errado.        |
 | Componente não aparece                     | Verifique o nome do import (archivo/componente).                |
 
@@ -406,11 +424,11 @@ completo está no `DEPLOY.md` do repositório PI-Backend.
 ## Resumo dos comandos mais importantes
 
 ```bash
-npm install     # instala as dependências (1ª vez / após pull)
-npm run dev     # abre o site localmente em desenvolvimento
-npm run build   # gera a versão final em dist/
-npm run lint    # verifica problemas no código
-npx shadcn@latest add <componente>   # adiciona um componente pronto
+pnpm install    # instala as dependências (1ª vez / após pull)
+pnpm dev        # abre o site localmente em desenvolvimento
+pnpm build      # gera a versão final em dist/
+pnpm lint       # verifica problemas no código
+pnpm dlx shadcn@latest add <componente>   # adiciona um componente pronto
 ```
 
 Bons estudos! Qualquer dúvida, procure o professor monitor ou colegas do time

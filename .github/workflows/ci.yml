@@ -21,16 +21,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Instala o pnpm na versão fixada em "packageManager" do package.json
+      - uses: pnpm/action-setup@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: pnpm
 
       - name: Instalar dependências
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Lint (oxlint)
-        run: npm run lint
+        run: pnpm lint
 
       - name: Build
-        run: npm run build
+        run: pnpm build
