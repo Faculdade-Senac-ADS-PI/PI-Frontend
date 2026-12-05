@@ -2,17 +2,7 @@ import axios, { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig 
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { aoExpirarSessao, api, itens, mensagemDeErro, tokens } from "./client"
-
-/** Monta um erro de requisição como o axios devolve (com resposta e corpo). */
-function erroHttp(status: number, data?: unknown) {
-  return new AxiosError(
-    "falhou",
-    "ERR_BAD_REQUEST",
-    undefined,
-    undefined,
-    { status, data, statusText: "", headers: {}, config: {} as InternalAxiosRequestConfig } as AxiosResponse
-  )
-}
+import { erroHttp } from "@/test/erros"
 
 describe("mensagemDeErro", () => {
   it("avisa quando não foi possível conectar", () => {
