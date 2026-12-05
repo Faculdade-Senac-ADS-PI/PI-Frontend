@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ElementType, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
@@ -6,6 +6,15 @@ import { cn } from "@/lib/utils"
  * Animates children into view the first time they enter the viewport.
  * Falls back to visible when IntersectionObserver is unavailable.
  */
+interface RevealProps {
+  children: ReactNode
+  className?: string
+  delay?: number
+  variant?: "up" | "left" | "right" | "scale"
+  as?: ElementType
+  threshold?: number
+}
+
 export function Reveal({
   children,
   className,
@@ -13,8 +22,8 @@ export function Reveal({
   variant = "up",
   as: Tag = "div",
   threshold = 0.12,
-}) {
-  const ref = useRef(null)
+}: RevealProps) {
+  const ref = useRef<HTMLElement>(null)
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {

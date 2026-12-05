@@ -4,9 +4,9 @@ import { ArrowUpRight, BadgeCheck, MapPin, Star } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { formatarNota, formatarPreco } from "@/api/adapters"
+import { formatarNota, formatarPreco, type Worker } from "@/api/adapters"
 
-export function WorkerCard({ worker }) {
+export function WorkerCard({ worker }: { worker: Worker }) {
   return (
     <Link
       to={`/profissional/${worker.id}`}

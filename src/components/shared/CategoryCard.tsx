@@ -9,12 +9,14 @@ import {
   Paintbrush,
   Sparkles,
   Zap,
+  type LucideIcon,
 } from "lucide-react"
 
 import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
+import type { Category } from "@/api/adapters"
 
-const iconComponents = {
+const iconComponents: Record<string, LucideIcon> = {
   "hard-hat": HardHat,
   paintbrush: Paintbrush,
   hammer: Hammer,
@@ -32,7 +34,13 @@ const TONES = [
   "from-[#8b9ae8]/30 to-space-indigo/5 text-[#4f5fa8] ring-[#8b9ae8]/20 dark:text-[#a9b5f2]",
 ]
 
-export function CategoryCard({ category, index = 0, count }) {
+interface CategoryCardProps {
+  category: Category
+  index?: number
+  count?: number | null
+}
+
+export function CategoryCard({ category, index = 0, count }: CategoryCardProps) {
   const Icon = iconComponents[category.icon] || HardHat
   const tone = TONES[index % TONES.length]
 

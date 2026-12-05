@@ -3,7 +3,7 @@ import { Moon, Sun } from "lucide-react"
 import { useTheme } from "@/contexts/ThemeContext"
 import { Button } from "@/components/ui/button"
 
-export function ThemeToggle({ compact = false }) {
+export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const { theme, toggleTheme } = useTheme()
   const nextTheme = theme === "dark" ? "claro" : "escuro"
   const label = `Ativar tema ${nextTheme}`

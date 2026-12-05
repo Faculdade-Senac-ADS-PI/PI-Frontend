@@ -2,7 +2,13 @@ import { Briefcase } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-export function Logo({ className, markClassName, textClassName }) {
+interface LogoProps {
+  className?: string
+  markClassName?: string
+  textClassName?: string
+}
+
+export function Logo({ className, markClassName, textClassName }: LogoProps) {
   return (
     <span className={cn("flex items-center gap-2.5", className)}>
       <span
