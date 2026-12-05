@@ -28,11 +28,12 @@ import { StarRating } from "@/components/shared/StarRating"
 import { PageSkeleton } from "@/components/shared/PageSkeleton"
 import { useWorker } from "@/hooks/useWorkers"
 import { useAuth } from "@/contexts/AuthContext"
-import { contractService, mensagemDeErro } from "@/api/client"
-import { formatarNota, formatarPreco, tempoRelativo } from "@/api/adapters"
+import { contractService, ehErroDeRequisicao, mensagemDeErro } from "@/api/client"
+import { formatarNota, formatarPreco, tempoRelativo, type User, type Worker } from "@/api/adapters"
+import type { ContratacaoApi } from "@/api/tipos"
 import { cn } from "@/lib/utils"
 
-function NotFoundCard({ titulo, texto }) {
+function NotFoundCard({ titulo, texto }: { titulo: string; texto: string }) {
   return (
     <div className="shell py-24">
       <div className="glass mx-auto max-w-lg rounded-3xl px-8 py-16 text-center">
@@ -52,15 +53,22 @@ function NotFoundCard({ titulo, texto }) {
   )
 }
 
-function RequestForm({ worker, user, selectedService, onSelectService }) {
+interface RequestFormProps {
+  worker: Worker
+  user: User | null
+  selectedService: string | null
+  onSelectService: (id: string) => void
+}
+
+function RequestForm({ worker, user, selectedService, onSelectService }: RequestFormProps) {
   const queryClient = useQueryClient()
   const location = useLocation()
   const [mensagem, setMensagem] = useState("")
-  const [enviado, setEnviado] = useState(null)
+  const [enviado, setEnviado] = useState<ContratacaoApi | null>(null)
 
   const pedir = useMutation({
     mutationFn: () =>
-      contractService.create({ servico: selectedService, mensagem }).then((res) => res.data),
+      contractService.create({ servico: selectedService as string, mensagem }).then((res) => res.data),
     onSuccess: (data) => {
       setEnviado(data)
       setMensagem("")
@@ -193,13 +201,13 @@ export default function WorkerDetail() {
   const { id } = useParams()
   const { user } = useAuth()
   const { data: worker, isLoading, isError, error, refetch } = useWorker(id)
-  const [selectedService, setSelectedService] = useState(null)
+  const [selectedService, setSelectedService] = useState<string | null>(null)
   const [copiado, setCopiado] = useState(false)
 
   if (isLoading) return <PageSkeleton />
 
   if (isError) {
-    if (error?.response?.status === 404) {
+    if (ehErroDeRequisicao(error) && error.response?.status === 404) {
       return (
         <NotFoundCard
           titulo="Profissional não encontrado"
@@ -217,8 +225,18 @@ export default function WorkerDetail() {
     )
   }
 
+  if (!worker) {
+    return (
+      <NotFoundCard
+        titulo="Profissional não encontrado"
+        texto="O perfil que você procura não existe ou foi removido."
+      />
+    )
+  }
+
   const servicoEscolhido = selectedService || worker.services[0]?.id || null
-  const firstName = worker.name.split(" ")[0]
+  const nomeDoProfissional = worker.name
+  const firstName = nomeDoProfissional.split(" ")[0]
   const temAvaliacoes = worker.reviewsCount > 0
   const totalDistribuicao = Object.values(worker.distribution || {}).reduce((a, b) => a + b, 0)
 
@@ -226,7 +244,7 @@ export default function WorkerDetail() {
     const url = window.location.href
     try {
       if (navigator.share) {
-        await navigator.share({ title: `${worker.name} no ChamaServ`, url })
+        await navigator.share({ title: `${nomeDoProfissional} no ChamaServ`, url })
       } else {
         await navigator.clipboard.writeText(url)
         setCopiado(true)

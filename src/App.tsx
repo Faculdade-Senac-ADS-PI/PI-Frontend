@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react"
+import { lazy, Suspense, useEffect, type ReactNode } from "react"
 import { Routes, Route, Navigate, useLocation } from "react-router-dom"
 
 import { AuthProvider, useAuth } from "@/contexts/AuthContext"
@@ -18,7 +18,7 @@ const NotFound = lazy(() => import("@/pages/NotFound"))
 const Privacidade = lazy(() => import("@/pages/Legal").then((m) => ({ default: m.Privacidade })))
 const Termos = lazy(() => import("@/pages/Legal").then((m) => ({ default: m.Termos })))
 
-function ProtectedRoute({ children }) {
+function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const location = useLocation()
   if (!user) {
@@ -45,7 +45,7 @@ function ScrollManager() {
   return null
 }
 
-function Layout({ children }) {
+function Layout({ children }: { children: ReactNode }) {
   const location = useLocation()
 
   return (

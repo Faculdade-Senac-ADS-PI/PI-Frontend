@@ -1,4 +1,6 @@
-import { useState } from "react"
+import { useState, type ChangeEvent, type FormEvent } from "react"
+import type { LucideIcon } from "lucide-react"
+import type { TipoUsuarioFront } from "@/api/adapters"
 import { Link, useNavigate } from "react-router-dom"
 import {
   ArrowRight,
@@ -49,7 +51,15 @@ const PERKS = [
   "Acompanhe tudo em um painel simples e transparente",
 ]
 
-function RoleOption({ value, current, icon: Icon, title, description }) {
+interface RoleOptionProps {
+  value: TipoUsuarioFront
+  current: TipoUsuarioFront
+  icon: LucideIcon
+  title: string
+  description: string
+}
+
+function RoleOption({ value, current, icon: Icon, title, description }: RoleOptionProps) {
   const active = current === value
 
   return (
@@ -86,24 +96,24 @@ export default function Register() {
   const { register, loading } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState("")
-  const [userType, setUserType] = useState("client")
+  const [userType, setUserType] = useState<TipoUsuarioFront>("client")
   const [city, setCity] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [form, setForm] = useState({ name: "", email: "", password: "" })
 
-  function handleChange(event) {
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const { name, value } = event.target
     setForm((prev) => ({ ...prev, [name]: value }))
     if (error) setError("")
   }
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const result = await register({ ...form, userType, city })
     if (result.success) {
       navigate("/dashboard")
     } else {
-      setError(result.message)
+      setError(result.message ?? "")
     }
   }
 
@@ -208,7 +218,7 @@ export default function Register() {
 
                 <RadioGroup
                   value={userType}
-                  onValueChange={setUserType}
+                  onValueChange={(valor) => setUserType(valor as TipoUsuarioFront)}
                   className="grid grid-cols-2 gap-3"
                 >
                   <RoleOption

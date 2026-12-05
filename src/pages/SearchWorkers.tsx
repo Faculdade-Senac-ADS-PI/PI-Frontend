@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useState, type FormEvent } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import {
   ArrowLeft,
@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select"
 import { useCategories, useWorkers } from "@/hooks/useWorkers"
 import { mensagemDeErro } from "@/api/client"
+import type { Worker } from "@/api/adapters"
 import { cn } from "@/lib/utils"
 
 const RATING_FILTERS = [
@@ -76,7 +77,7 @@ export default function SearchWorkers() {
 
   const filteredWorkers = useMemo(() => {
     const term = search.trim().toLowerCase()
-    const contem = (texto) => (texto || "").toLowerCase().includes(term)
+    const contem = (texto?: string | null) => (texto || "").toLowerCase().includes(term)
 
     const result = workers.filter((worker) => {
       const matchesCategory =
@@ -94,7 +95,7 @@ export default function SearchWorkers() {
       return matchesCategory && matchesTerm && matchesCity && matchesRating
     })
 
-    const preco = (worker, vazio) => worker.price ?? vazio
+    const preco = (worker: Worker, vazio: number) => worker.price ?? vazio
     if (sort === "rating") {
       result.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
     } else if (sort === "price-asc") {
@@ -108,7 +109,7 @@ export default function SearchWorkers() {
     return result
   }, [workers, activeCategory, search, city, minRating, sort])
 
-  function handleSubmitSearch(event) {
+  function handleSubmitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSearchParams({ search })
   }

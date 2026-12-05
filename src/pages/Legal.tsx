@@ -104,7 +104,7 @@ const TERMOS = [
   },
 ]
 
-export function LegalPage({ tipo }) {
+export function LegalPage({ tipo }: { tipo: "privacidade" | "termos" }) {
   const privacidade = tipo === "privacidade"
   const secoes = privacidade ? PRIVACIDADE : TERMOS
   const Icone = privacidade ? ShieldCheck : FileText

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ChangeEvent, type FormEvent } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import {
   ArrowRight,
@@ -46,19 +46,19 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [form, setForm] = useState({ email: "", password: "" })
 
-  function handleChange(event) {
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const { name, value } = event.target
     setForm((prev) => ({ ...prev, [name]: value }))
     if (error) setError("")
   }
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const result = await login(form.email, form.password)
     if (result.success) {
       navigate(location.state?.from || "/dashboard", { replace: true })
     } else {
-      setError(result.message)
+      setError(result.message ?? "")
     }
   }
 

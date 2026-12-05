@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ChangeEvent } from "react"
 import { Link } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -21,6 +21,7 @@ import {
   Star,
   Trash2,
   UserRound,
+  type LucideIcon,
 } from "lucide-react"
 
 import { useAuth } from "@/contexts/AuthContext"
@@ -33,25 +34,49 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Reveal } from "@/components/shared/Reveal"
 import { useCategories } from "@/hooks/useWorkers"
-import { contractService, mensagemDeErro, servicoService } from "@/api/client"
-import { STATUS_CONTRATACAO, formatarPreco, tempoRelativo } from "@/api/adapters"
+import { contractService, itens, mensagemDeErro, servicoService } from "@/api/client"
+import {
+  STATUS_CONTRATACAO,
+  formatarPreco,
+  tempoRelativo,
+  type Category,
+  type User,
+} from "@/api/adapters"
+import type {
+  AcaoContratacao,
+  AvaliarDados,
+  ContratacaoApi,
+  PessoaApi,
+  ServicoApi,
+  ServicoDados,
+  TipoPreco,
+} from "@/api/tipos"
 import { cn } from "@/lib/utils"
 
-const TONES = {
+const TONES: Record<string, string> = {
   gold: "border-primary/25 bg-primary/10 text-primary",
   tiger: "border-tiger-orange/25 bg-tiger-orange/10 text-tiger-orange",
   terracotta: "border-fiery-terracotta/25 bg-fiery-terracotta/10 text-fiery-terracotta",
   emerald: "border-emerald-400/25 bg-emerald-400/10 text-emerald-600 dark:text-emerald-300",
 }
 
-const ROTULOS_ACAO = {
+const ROTULOS_ACAO: Record<Exclude<AcaoContratacao, "avaliar">, string> = {
   aceitar: "Aceitar",
   recusar: "Recusar",
   concluir: "Marcar como concluído",
   cancelar: "Cancelar pedido",
 }
 
-function StatCard({ icon: Icon, label, value, hint, tone = "gold", delay = 0 }) {
+interface StatCardProps {
+  icon: LucideIcon
+  label: string
+  value: string | number
+  hint: string
+  tone?: keyof typeof TONES
+  delay?: number
+}
+
+function StatCard({ icon: Icon, label, value, hint, tone = "gold", delay = 0 }: StatCardProps) {
   return (
     <Reveal delay={delay}>
       <Card className="card-lift relative overflow-hidden p-5">
@@ -70,7 +95,12 @@ function StatCard({ icon: Icon, label, value, hint, tone = "gold", delay = 0 }) 
   )
 }
 
-function ReviewForm({ onSubmit, pending }) {
+interface ReviewFormProps {
+  onSubmit: (dados: AvaliarDados) => void
+  pending: boolean
+}
+
+function ReviewForm({ onSubmit, pending }: ReviewFormProps) {
   const [nota, setNota] = useState(0)
   const [comentario, setComentario] = useState("")
 
@@ -118,14 +148,15 @@ function ReviewForm({ onSubmit, pending }) {
   )
 }
 
-function ContractItem({ contrato }) {
+function ContractItem({ contrato }: { contrato: ContratacaoApi }) {
   const queryClient = useQueryClient()
   const [avaliando, setAvaliando] = useState(false)
-  const outro = contrato.papel === "cliente" ? contrato.profissional : contrato.cliente
+  const outro: PessoaApi = contrato.papel === "cliente" ? contrato.profissional : contrato.cliente
   const status = STATUS_CONTRATACAO[contrato.status] || { label: contrato.status_display, variant: "secondary" }
 
   const acao = useMutation({
-    mutationFn: ({ nome, dados }) => contractService.acao(contrato.id, nome, dados),
+    mutationFn: ({ nome, dados }: { nome: AcaoContratacao; dados?: AvaliarDados }) =>
+      contractService.acao(contrato.id, nome, dados),
     onSuccess: () => {
       setAvaliando(false)
       queryClient.invalidateQueries({ queryKey: ["contracts"] })
@@ -133,7 +164,9 @@ function ContractItem({ contrato }) {
     },
   })
 
-  const acoesDeStatus = contrato.acoes.filter((nome) => nome !== "avaliar")
+  const acoesDeStatus = contrato.acoes.filter(
+    (nome): nome is Exclude<AcaoContratacao, "avaliar"> => nome !== "avaliar"
+  )
 
   return (
     <div className="rounded-2xl border border-foreground/[0.07] bg-foreground/[0.025] p-4">
@@ -224,14 +257,22 @@ function ContractItem({ contrato }) {
   )
 }
 
-function ContractsCard({ contratos, isLoading, isError, error, isWorker }) {
+interface ContractsCardProps {
+  contratos: ContratacaoApi[]
+  isLoading: boolean
+  isError: boolean
+  error: unknown
+  isWorker: boolean
+}
+
+function ContractsCard({ contratos, isLoading, isError, error, isWorker }: ContractsCardProps) {
   const [filtro, setFiltro] = useState("abertos")
   const filtros = [
-    { id: "abertos", label: "Em aberto", teste: (c) => ["pendente", "aceita"].includes(c.status) },
-    { id: "concluidos", label: "Concluídos", teste: (c) => c.status === "concluida" },
+    { id: "abertos", label: "Em aberto", teste: (c: ContratacaoApi) => ["pendente", "aceita"].includes(c.status) },
+    { id: "concluidos", label: "Concluídos", teste: (c: ContratacaoApi) => c.status === "concluida" },
     { id: "todos", label: "Todos", teste: () => true },
   ]
-  const lista = contratos.filter(filtros.find((f) => f.id === filtro).teste)
+  const lista = contratos.filter(filtros.find((f) => f.id === filtro)?.teste ?? (() => true))
 
   return (
     <Card>
@@ -302,7 +343,18 @@ function ContractsCard({ contratos, isLoading, isError, error, isWorker }) {
   )
 }
 
-const SERVICO_VAZIO = {
+/** Estado do formulário de serviço (os campos de texto ficam como texto até o envio). */
+interface FormServico {
+  titulo: string
+  categoria: number | ""
+  descricao: string
+  tipo_preco: TipoPreco
+  preco: string
+  localizacao: string
+  ativo: boolean
+}
+
+const SERVICO_VAZIO: FormServico = {
   titulo: "",
   categoria: "",
   descricao: "",
@@ -312,8 +364,16 @@ const SERVICO_VAZIO = {
   ativo: true,
 }
 
-function ServiceForm({ inicial, categorias, onCancel, onSaved, cidadePadrao }) {
-  const [form, setForm] = useState(() => ({
+interface ServiceFormProps {
+  inicial?: Partial<FormServico> & { id?: string }
+  categorias: Category[]
+  onCancel: () => void
+  onSaved: () => void
+  cidadePadrao?: string
+}
+
+function ServiceForm({ inicial, categorias, onCancel, onSaved, cidadePadrao }: ServiceFormProps) {
+  const [form, setForm] = useState<FormServico>(() => ({
     ...SERVICO_VAZIO,
     localizacao: cidadePadrao || "",
     ...inicial,
@@ -322,7 +382,7 @@ function ServiceForm({ inicial, categorias, onCancel, onSaved, cidadePadrao }) {
 
   const salvar = useMutation({
     mutationFn: () => {
-      const dados = {
+      const dados: ServicoDados = {
         titulo: form.titulo.trim(),
         categoria: Number(form.categoria),
         descricao: form.descricao.trim(),
@@ -331,14 +391,15 @@ function ServiceForm({ inicial, categorias, onCancel, onSaved, cidadePadrao }) {
         localizacao: form.localizacao.trim(),
         ativo: form.ativo,
       }
-      return editando ? servicoService.update(inicial.id, dados) : servicoService.create(dados)
+      return inicial?.id ? servicoService.update(inicial.id, dados) : servicoService.create(dados)
     },
     onSuccess: onSaved,
   })
 
-  function alterar(campo) {
-    return (event) => {
-      const valor = event.target.type === "checkbox" ? event.target.checked : event.target.value
+  function alterar(campo: keyof FormServico) {
+    return (event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+      const alvo = event.target
+      const valor = alvo instanceof HTMLInputElement && alvo.type === "checkbox" ? alvo.checked : alvo.value
       setForm((atual) => ({ ...atual, [campo]: valor }))
     }
   }
@@ -415,17 +476,18 @@ function ServiceForm({ inicial, categorias, onCancel, onSaved, cidadePadrao }) {
   )
 }
 
-function MyServicesCard({ user }) {
+function MyServicesCard({ user }: { user: User }) {
   const queryClient = useQueryClient()
   const categorias = useCategories().data || []
-  const [editando, setEditando] = useState(null) // null | "novo" | servico
+  const [editando, setEditando] = useState<"novo" | ServicoApi | null>(null)
+  const idEditando = typeof editando === "object" && editando ? editando.id : null
   const servicos = useQuery({
     queryKey: ["my-services"],
-    queryFn: () => servicoService.meus().then((res) => res.data.results || res.data),
+    queryFn: () => servicoService.meus().then((res) => itens(res.data)),
   })
 
   const remover = useMutation({
-    mutationFn: (id) => servicoService.remove(id),
+    mutationFn: (id: string) => servicoService.remove(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["my-services"] })
       queryClient.invalidateQueries({ queryKey: ["workers"] })
@@ -481,7 +543,7 @@ function MyServicesCard({ user }) {
             </div>
           ) : (
             lista.map((servico) =>
-              editando?.id === servico.id ? (
+              idEditando === servico.id ? (
                 <ServiceForm
                   key={servico.id}
                   categorias={categorias}
@@ -538,7 +600,7 @@ function MyServicesCard({ user }) {
   )
 }
 
-function QuickActions({ isWorker, userId }) {
+function QuickActions({ isWorker, userId }: { isWorker: boolean; userId: string }) {
   const actions = isWorker
     ? [
         { icon: PlusCircle, label: "Publicar um serviço", to: "#meus-servicos" },
@@ -584,7 +646,7 @@ function QuickActions({ isWorker, userId }) {
   )
 }
 
-function ProfileProgress({ user, isWorker }) {
+function ProfileProgress({ user, isWorker }: { user: User; isWorker: boolean }) {
   const itens = [
     Boolean(user.phone),
     Boolean(user.city),
@@ -636,7 +698,7 @@ export default function Dashboard() {
 
   const contratos = useQuery({
     queryKey: ["contracts"],
-    queryFn: () => contractService.list().then((res) => res.data.results || res.data),
+    queryFn: () => contractService.list().then((res) => itens(res.data)),
     refetchInterval: 60 * 1000,
   })
 
@@ -646,7 +708,7 @@ export default function Dashboard() {
     const recebidos = lista.filter((c) => c.papel === "profissional")
     const feitos = lista.filter((c) => c.papel === "cliente")
     if (isWorker) {
-      const notas = recebidos.filter((c) => c.avaliacao).map((c) => c.avaliacao.nota)
+      const notas = recebidos.flatMap((c) => (c.avaliacao ? [c.avaliacao.nota] : []))
       const media = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null
       return [
         { icon: Inbox, label: "Pedidos novos", value: recebidos.filter((c) => c.status === "pendente").length, hint: "Aguardando sua resposta", tone: "gold" },
@@ -665,6 +727,9 @@ export default function Dashboard() {
 
   const today = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date())
   const formattedDate = today.charAt(0).toUpperCase() + today.slice(1)
+
+  // A rota é protegida (ProtectedRoute), então aqui sempre há um usuário logado.
+  if (!user) return null
 
   return (
     <div className="shell py-8 sm:py-12">
@@ -743,7 +808,7 @@ export default function Dashboard() {
 
         <div className="space-y-4">
           <Reveal delay={130}>
-            <QuickActions isWorker={isWorker} userId={user?.id} />
+            <QuickActions isWorker={isWorker} userId={user.id} />
           </Reveal>
           <Reveal delay={170}>
             <ProfileProgress user={user} isWorker={isWorker} />

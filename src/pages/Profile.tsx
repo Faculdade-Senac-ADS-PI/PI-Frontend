@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import {
   ArrowUpRight,
@@ -28,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Reveal } from "@/components/shared/Reveal"
 import { mensagemDeErro } from "@/api/client"
 import { separarNome } from "@/api/adapters"
+import type { PerfilDados } from "@/api/tipos"
 import { cn } from "@/lib/utils"
 
 export default function Profile() {
@@ -38,7 +39,7 @@ export default function Profile() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [accepting, setAccepting] = useState(user?.acceptingRequests ?? true)
-  const fotoInput = useRef(null)
+  const fotoInput = useRef<HTMLInputElement>(null)
   const [form, setForm] = useState({
     name: user?.name || "",
     email: user?.email || "",
@@ -89,18 +90,18 @@ export default function Profile() {
     },
   ]
 
-  function handleChange(event) {
+  function handleChange(event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
     const { name, value } = event.target
     setForm((prev) => ({ ...prev, [name]: value }))
     setSaved(false)
   }
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSaving(true)
     setError("")
     try {
-      const dados = {
+      const dados: PerfilDados = {
         ...separarNome(form.name),
         telefone: form.phone.trim(),
         endereco: form.city.trim(),
@@ -120,7 +121,7 @@ export default function Profile() {
     }
   }
 
-  async function handlePhoto(event) {
+  async function handlePhoto(event: ChangeEvent<HTMLInputElement>) {
     const arquivo = event.target.files?.[0]
     event.target.value = ""
     if (!arquivo) return

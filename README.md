@@ -59,8 +59,17 @@ const nome = "Ana"
 return <h1>Olá, {nome}!</h1>
 ```
 
-> **Nota sobre o manual textual:** este projeto usa `javascript` puro, não
-> TypeScript. Isso foi feito de propósito para facilitar o aprendizado.
+### TypeScript
+
+O projeto é escrito em **TypeScript**: o JavaScript com **tipos**. Os tipos descrevem o formato dos dados
+(por exemplo, o que a API devolve em `src/api/tipos.ts`) e o editor avisa de erros antes mesmo de rodar o site.
+Os arquivos têm extensão `.ts` (só código) e `.tsx` (código com JSX). Para conferir os tipos:
+
+```bash
+pnpm typecheck
+```
+
+O CI roda esse comando em todo pull request.
 
 ---
 
@@ -105,6 +114,7 @@ Outros comandos úteis:
 | `pnpm dev`       | Roda o site localmente (ambiente de desenvolvimento) |
 | `pnpm build`     | Gera a versão final do site (pasta `dist/`)    |
 | `pnpm preview`   | Exibe a versão final gerada                    |
+| `pnpm typecheck` | Confere os tipos do TypeScript                 |
 | `pnpm lint`      | Verifica o código em busca de problemas        |
 | `pnpm add <pacote>` | Instala uma nova biblioteca                 |
 
@@ -127,24 +137,24 @@ Tudo que o projeto usa está listado no arquivo `package.json`. As principais:
 
 ### 3.1 React Router — as rotas (páginas)
 
-As telas e seus endereços estão definidos em `src/App.jsx`. Cada rota aponta
+As telas e seus endereços estão definidos em `src/App.tsx`. Cada rota aponta
 para um arquivo dentro de `src/pages/`.
 
 | Endereço (URL)                      | Página                        | Arquivo                  |
 | ----------------------------------- | ----------------------------- | ------------------------ |
-| `/`                                 | Página inicial                | `src/pages/Home.jsx`     |
-| `/buscar`                           | Busca de profissionais        | `src/pages/SearchWorkers.jsx` |
-| `/buscar/categoria/:categoryId`     | Busca por categoria           | `src/pages/SearchWorkers.jsx` |
-| `/profissional/:id`                 | Perfil de um profissional     | `src/pages/WorkerDetail.jsx`  |
-| `/login`                            | Login                         | `src/pages/Login.jsx`    |
-| `/cadastro`                         | Criação de conta              | `src/pages/Register.jsx` |
-| `/perfil`                           | Edição do próprio perfil      | `src/pages/Profile.jsx`  |
-| `/dashboard`                        | Painel do usuário             | `src/pages/Dashboard.jsx`|
+| `/`                                 | Página inicial                | `src/pages/Home.tsx`     |
+| `/buscar`                           | Busca de profissionais        | `src/pages/SearchWorkers.tsx` |
+| `/buscar/categoria/:categoryId`     | Busca por categoria           | `src/pages/SearchWorkers.tsx` |
+| `/profissional/:id`                 | Perfil de um profissional     | `src/pages/WorkerDetail.tsx`  |
+| `/login`                            | Login                         | `src/pages/Login.tsx`    |
+| `/cadastro`                         | Criação de conta              | `src/pages/Register.tsx` |
+| `/perfil`                           | Edição do próprio perfil      | `src/pages/Profile.tsx`  |
+| `/dashboard`                        | Painel do usuário             | `src/pages/Dashboard.tsx`|
 
 Para criar uma página nova:
 
-1. Crie o arquivo em `src/pages/` (ex.: `NovaPagina.jsx`).
-2. Adicione uma rota em `src/App.jsx`:
+1. Crie o arquivo em `src/pages/` (ex.: `NovaPagina.tsx`).
+2. Adicione uma rota em `src/App.tsx`:
 
 ```jsx
 <Route path="/minha-rota" element={<NovaPagina />} />
@@ -168,7 +178,7 @@ const { id } = useParams()
 ### 3.2 React Query — buscando dados da API
 
 React Query guarda os dados "em cache" e os mantém atualizados. Os pedidos de
-dados ficam concentrados em `src/hooks/useWorkers.js`:
+dados ficam concentrados em `src/hooks/useWorkers.ts`:
 
 ```js
 import { useQuery } from "@tanstack/react-query"
@@ -194,7 +204,7 @@ const { data, isLoading, isError } = useWorkers()
 
 ### 3.3 Axios — falando com o back-end Python
 
-Toda comunicação com o back-end passa por `src/api/client.js`. Ali existe um
+Toda comunicação com o back-end passa por `src/api/client.ts`. Ali existe um
 "cliente" (objeto configurado do axios) que já:
 
 - aponta para a URL da API (definida no arquivo `.env`);
@@ -247,9 +257,9 @@ Ex.: `pnpm dlx shadcn@latest add dialog`. O comando cria o arquivo automaticamen
 na pasta `src/components/ui/`. Você pode consultar a lista de componentes em:
 https://ui.shadcn.com/docs/components
 
-> O shadcn deste projeto está configurado para **JavaScript** (não gera
-> TypeScript). Essa configuração está salva no arquivo `components.json`
-> (campo `"tsx": false`). Não altere esse arquivo sem necessidade.
+> O shadcn deste projeto está configurado para **TypeScript** (gera arquivos
+> `.tsx`). Essa configuração está salva no arquivo `components.json`
+> (campo `"tsx": true`). Não altere esse arquivo sem necessidade.
 
 ---
 
@@ -259,12 +269,12 @@ https://ui.shadcn.com/docs/components
 projetointegrador/
 ├── index.html               # A página HTML base que abre no navegador
 ├── src/                     # Todo o código do site fica aqui
-│   ├── main.jsx             # "Ponto de entrada": monta o React e os provedores
-│   ├── App.jsx              # Define as rotas (páginas) do site
+│   ├── main.tsx             # "Ponto de entrada": monta o React e os provedores
+│   ├── App.tsx              # Define as rotas (páginas) do site
 │   ├── index.css            # Tailwind + cores/estilos globais do tema
 │   │
 │   ├── api/
-│   │   └── client.js        # Configuração do Axios + chamadas à API
+│   │   └── client.ts        # Configuração do Axios + chamadas à API
 │   │
 │   ├── components/
 │   │   ├── ui/              # Componentes shadcn (gerenciados pelo CLI)
@@ -272,32 +282,33 @@ projetointegrador/
 │   │   └── shared/          # Componentes reutilizados: Cartões de profissional
 │   │
 │   ├── contexts/
-│   │   └── AuthContext.jsx  # Guarda o usuário logado (login/logout/cadastro)
+│   │   └── AuthContext.tsx  # Guarda o usuário logado (login/logout/cadastro)
 │   │
 │   ├── hooks/
-│   │   └── useWorkers.js    # Hooks do React Query (busca de dados)
+│   │   └── useWorkers.ts    # Hooks do React Query (busca de dados)
 │   │
 │   ├── lib/
-│   │   └── utils.js         # Função auxiliar do shadcn
+│   │   └── utils.ts         # Função auxiliar do shadcn
 │   │
 │   ├── api/
-│   │   ├── client.js        # Conexão com a API (token JWT, erros)
-│   │   └── adapters.js      # Converte os dados da API para as telas
+│   │   ├── client.ts        # Conexão com a API (token JWT, erros)
+│   │   ├── adapters.ts      # Converte os dados da API para as telas
+│   │   └── tipos.ts         # Tipos das respostas e dos envios da API
 │   │
 │   └── pages/               # Uma pasta = uma tela (rota) do site
-│       ├── Home.jsx
-│       ├── Login.jsx
-│       ├── Register.jsx
-│       ├── SearchWorkers.jsx
-│       ├── WorkerDetail.jsx
-│       ├── Profile.jsx
-│       ├── Dashboard.jsx
-│       └── NotFound.jsx
+│       ├── Home.tsx
+│       ├── Login.tsx
+│       ├── Register.tsx
+│       ├── SearchWorkers.tsx
+│       ├── WorkerDetail.tsx
+│       ├── Profile.tsx
+│       ├── Dashboard.tsx
+│       └── NotFound.tsx
 │
-├── components.json          # Configuração do shadcn (tsx: false = JavaScript)
-├── jsconfig.json            # Permite usar o atalho @/ para a pasta src
+├── components.json          # Configuração do shadcn (tsx: true = TypeScript)
+├── tsconfig.json            # Configuração do TypeScript (inclui o atalho @/ para a pasta src)
 ├── tailwind.config.js       # Configuração do Tailwind CSS
-├── vite.config.js           # Configuração do Vite (atalho @ e plugin React)
+├── vite.config.ts           # Configuração do Vite (atalho @ e plugin React)
 └── package.json             # Lista de dependências e comandos
 ```
 
@@ -305,13 +316,13 @@ projetointegrador/
 
 ## 5. Mapeando o fluxo: como as telas funcionam
 
-### 5.1 A página inicial (`Home.jsx`)
+### 5.1 A página inicial (`Home.tsx`)
 
 Mostra a capa (hero), as categorias de serviços e profissionais em destaque.
 Essas seções são componentes dentro da página (`Hero`, `Categories`,
 `FeaturedWorkers`).
 
-### 5.2 Busca de profissionais (`SearchWorkers.jsx`)
+### 5.2 Busca de profissionais (`SearchWorkers.tsx`)
 
 - Lê a categoria da URL (`/buscar/categoria/eletrica`).
 - Lê o texto de busca da URL (`/buscar?search=encanador`).
@@ -319,12 +330,12 @@ Essas seções são componentes dentro da página (`Hero`, `Categories`,
   nota e texto e monta a grade de `<WorkerCard>`.
 - Para testar a busca, digite algo no campo (ex.: "eletricista").
 
-### 5.3 Página do profissional (`WorkerDetail.jsx`)
+### 5.3 Página do profissional (`WorkerDetail.tsx`)
 
 - Lê o `id` da URL (`/profissional/3`).
 - Busca o profissional correspondente e mostra o perfil completo.
 
-### 5.4 Login e Cadastro (`Login.jsx`, `Register.jsx`)
+### 5.4 Login e Cadastro (`Login.tsx`, `Register.tsx`)
 
 - Os formulários guardam os valores digitados em um **estado** (variáveis com
   `useState`).
@@ -338,7 +349,7 @@ Essas seções são componentes dentro da página (`Hero`, `Categories`,
   então a sessão continua mesmo ao atualizar a página.
 - Páginas como `/perfil` e `/dashboard` são **protegidas**: se não há usuário
   logado, o React Router redireciona para `/login` (veja `ProtectedRoute` em
-  `App.jsx`).
+  `App.tsx`).
 
 ---
 
@@ -351,10 +362,10 @@ Fortaleza, marcados como "demonstração").
 
 | Arquivo | Papel |
 | --- | --- |
-| `src/api/client.js` | Axios com o token JWT, renovação automática do token e mensagens de erro |
-| `src/api/adapters.js` | Converte a resposta da API (em português) para o formato das telas |
-| `src/hooks/useWorkers.js` | Consultas com React Query: profissionais, categorias e estatísticas |
-| `src/contexts/AuthContext.jsx` | Login, cadastro, perfil, foto e exclusão de conta |
+| `src/api/client.ts` | Axios com o token JWT, renovação automática do token e mensagens de erro |
+| `src/api/adapters.ts` | Converte a resposta da API (em português) para o formato das telas |
+| `src/hooks/useWorkers.ts` | Consultas com React Query: profissionais, categorias e estatísticas |
+| `src/contexts/AuthContext.tsx` | Login, cadastro, perfil, foto e exclusão de conta |
 
 ---
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useState, type FormEvent, type ReactNode } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import {
   ArrowRight,
@@ -30,7 +30,7 @@ const POPULAR = ["Eletricista", "Pintura", "Limpeza", "Encanador"]
 function useRealStats() {
   const { data } = useStats()
   return useMemo(() => {
-    const numero = (valor) => (valor === undefined ? "…" : String(valor))
+    const numero = (valor?: number) => (valor === undefined ? "…" : String(valor))
     return [
       { icon: Users, value: numero(data?.profissionais), label: "profissionais cadastrados" },
       { icon: BadgeCheck, value: numero(data?.servicos), label: "serviços publicados" },
@@ -77,7 +77,7 @@ function Hero() {
   const { data: workers = [] } = useWorkers()
   const extras = Math.max(0, (stats?.profissionais || 0) - Math.min(workers.length, 4))
 
-  function handleSearch(event) {
+  function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     navigate(`/buscar?search=${encodeURIComponent(term)}`)
   }
@@ -252,7 +252,7 @@ function Hero() {
               </div>
             </div>
 
-            {stats?.avaliacoes > 0 && (
+            {stats && stats.avaliacoes > 0 && (
               <div className="glass-strong absolute -right-3 top-8 hidden animate-float items-center gap-2.5 rounded-2xl px-3.5 py-2.5 sm:flex">
                 <span className="grid h-9 w-9 place-items-center rounded-xl bg-gold-gradient text-primary-foreground shadow-glow">
                   <Star className="h-4 w-4 fill-current" />
@@ -307,7 +307,14 @@ function Hero() {
   )
 }
 
-function SectionHeader({ eyebrow, title, description, action }) {
+interface SectionHeaderProps {
+  eyebrow: string
+  title: string
+  description?: string
+  action?: ReactNode
+}
+
+function SectionHeader({ eyebrow, title, description, action }: SectionHeaderProps) {
   return (
     <div className="mb-9 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
       <div>

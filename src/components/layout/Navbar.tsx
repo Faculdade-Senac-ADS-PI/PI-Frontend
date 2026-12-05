@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import {
   LayoutDashboard,
@@ -53,7 +53,7 @@ export function Navbar() {
   useEffect(() => {
     if (!mobileOpen) return
 
-    function onKeyDown(event) {
+    function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") setMobileOpen(false)
     }
 
@@ -66,14 +66,14 @@ export function Navbar() {
     navigate("/")
   }
 
-  function handleSubmitSearch(event) {
+  function handleSubmitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
-    const search = formData.get("search")
-    navigate(`/buscar?search=${encodeURIComponent(search || "")}`)
+    const search = String(formData.get("search") ?? "")
+    navigate(`/buscar?search=${encodeURIComponent(search)}`)
   }
 
-  function isActive(to) {
+  function isActive(to: string) {
     if (to === "/buscar") return location.pathname.startsWith("/buscar")
     return false
   }
