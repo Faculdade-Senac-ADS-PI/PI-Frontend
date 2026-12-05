@@ -118,6 +118,7 @@ Outros comandos úteis:
 | `pnpm lint`      | Verifica o código em busca de problemas        |
 | `pnpm test`      | Roda os testes automatizados (Vitest)          |
 | `pnpm test:watch` | Roda os testes e repete a cada alteração      |
+| `pnpm e2e`       | Roda os testes de ponta a ponta (Playwright)   |
 | `pnpm add <pacote>` | Instala uma nova biblioteca                 |
 
 ---
@@ -461,8 +462,25 @@ Como escrever um teste novo:
 3. Use `renderizar(<Pagina />, { rota: "/caminho" })` e, para simular alguém logado, `logarComo(usuarioApi())`.
 4. Prefira buscar elementos pelo que a pessoa vê (`getByRole`, `getByLabelText`) em vez de classes CSS.
 
-Os testes **não** precisam do back-end rodando: a API é sempre simulada. Testes de
-ponta a ponta (navegador real + API real) ainda não existem; o Playwright é a ferramenta sugerida.
+Os testes **não** precisam do back-end rodando: a API é sempre simulada. Os testes de
+ponta a ponta com navegador real estão na seção seguinte.
+
+### Testes de ponta a ponta (E2E)
+
+Com **Playwright**, um Chromium de verdade abre o site (build de produção) e percorre
+os fluxos como uma pessoa: busca, perfil do profissional, login e envio de um pedido.
+Ficam na pasta `e2e/`.
+
+```bash
+pnpm exec playwright install chromium   # só na primeira vez (baixa o navegador, ~120 MB)
+pnpm e2e                                # gera o build em modo e2e e roda os testes
+```
+
+A API é **simulada na rede** (`e2e/api.ts`), então não é preciso subir o back-end nem o
+banco. O modo `e2e` (arquivo `.env.e2e`) aponta o site para essa API de mentira.
+Se a tela chamar uma rota que a simulação não conhece, ela responde 501 e o erro fica visível no teste,
+assim uma chamada esquecida não passa despercebida. No CI há um job separado (`Testes E2E`) que guarda
+o relatório se algo falhar.
 
 ---
 
@@ -483,6 +501,7 @@ pnpm dev        # abre o site localmente em desenvolvimento
 pnpm build      # gera a versão final em dist/
 pnpm lint       # verifica problemas no código
 pnpm test       # roda os testes automatizados
+pnpm e2e        # testes de ponta a ponta (Playwright)
 pnpm dlx shadcn@latest add <componente>   # adiciona um componente pronto
 ```
 
