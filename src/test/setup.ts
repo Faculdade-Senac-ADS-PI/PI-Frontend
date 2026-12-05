@@ -6,6 +6,14 @@ import { afterEach, vi } from "vitest"
 window.scrollTo = vi.fn() as typeof window.scrollTo
 Element.prototype.scrollIntoView = vi.fn()
 
+// Componentes do Radix (como o seletor de perfil do cadastro) medem o tamanho dos elementos.
+class ResizeObserverFalso {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+globalThis.ResizeObserver = ResizeObserverFalso as unknown as typeof ResizeObserver
+
 // Cada teste começa com a tela e o armazenamento do navegador zerados.
 afterEach(() => {
   cleanup()

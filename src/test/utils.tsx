@@ -1,7 +1,7 @@
 import type { ReactElement } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render } from "@testing-library/react"
-import { MemoryRouter } from "react-router-dom"
+import { MemoryRouter, type InitialEntry } from "react-router-dom"
 import { vi } from "vitest"
 
 import { toUser } from "@/api/adapters"
@@ -12,8 +12,8 @@ import { ThemeProvider } from "@/contexts/ThemeContext"
 import { resposta } from "./erros"
 
 interface Opcoes {
-  /** Rota inicial (ex.: "/dashboard"). */
-  rota?: string
+  /** Rota inicial (ex.: "/dashboard"), ou { pathname, state } quando a página lê o state da navegação. */
+  rota?: InitialEntry
   /** O App já traz o próprio AuthProvider; para renderizá-lo, use false. */
   comAuth?: boolean
 }
