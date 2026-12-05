@@ -13,6 +13,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["./src/test/setup.ts"],
     // O CSS (Tailwind) não faz diferença nos testes e deixaria tudo mais lento.
     css: false,
