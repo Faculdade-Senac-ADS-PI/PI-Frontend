@@ -32,6 +32,9 @@ jobs:
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
 
+      - name: Tipos (TypeScript)
+        run: pnpm typecheck
+
       - name: Lint (oxlint)
         run: pnpm lint
 
