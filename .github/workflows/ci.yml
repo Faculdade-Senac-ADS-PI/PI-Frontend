@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Lint e build
+    name: Tipos, lint, testes e build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +37,9 @@ jobs:
 
       - name: Lint (oxlint)
         run: pnpm lint
+
+      - name: Testes (Vitest)
+        run: pnpm test
 
       - name: Build
         run: pnpm build

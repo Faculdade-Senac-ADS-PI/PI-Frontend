@@ -7,7 +7,7 @@ GetNinjas e do LinkedIn). O objetivo deste projeto é ser uma base de código
 programação web.
 
 > **Importante:** O **back-end** (API com dados e regras de negócio) será
-> desenvolvido **separadamente, em Python**, em outro repositório. Este projeto
+> desenvolvido **separadamente, em Java (Spring Boot)**, em outro repositório. Este projeto
 > já está preparado para se conectar a essa API.
 
 ---
@@ -116,6 +116,8 @@ Outros comandos úteis:
 | `pnpm preview`   | Exibe a versão final gerada                    |
 | `pnpm typecheck` | Confere os tipos do TypeScript                 |
 | `pnpm lint`      | Verifica o código em busca de problemas        |
+| `pnpm test`      | Roda os testes automatizados (Vitest)          |
+| `pnpm test:watch` | Roda os testes e repete a cada alteração      |
 | `pnpm add <pacote>` | Instala uma nova biblioteca                 |
 
 ---
@@ -130,7 +132,7 @@ Tudo que o projeto usa está listado no arquivo `package.json`. As principais:
 | **Vite**        | Servidor de desenvolvimento, compilação e otimização do site.          |
 | **React Router**| Cuida da **navegação entre páginas** (links e endereços da URL).       |
 | **React Query** | **Busca e mantém dados atualizados** vindo da API de forma organizada. |
-| **Axios**       | Faz as **requisições HTTP** para o back-end Python (GET, POST, PUT...).|
+| **Axios**       | Faz as **requisições HTTP** para o back-end Java (GET, POST, PUT...).|
 | **Tailwind CSS**| Ensina a **estilizar** (cores, espaçamentos) usando classes no HTML.   |
 | **shadcn/ui**   | Conjunto de **componentes prontos** (botões, campos, cards...).        |
 | **Lucide**      | Pacote de **ícones** (ícones de busca, perfil, estrela etc.).          |
@@ -202,7 +204,7 @@ const { data, isLoading, isError } = useWorkers()
 - `isLoading` → true enquanto os dados carregam (use para mostrar um "carregando…")
 - `isError` → true se a requisição falhou
 
-### 3.3 Axios — falando com o back-end Python
+### 3.3 Axios — falando com o back-end Java
 
 Toda comunicação com o back-end passa por `src/api/client.ts`. Ali existe um
 "cliente" (objeto configurado do axios) que já:
@@ -355,9 +357,9 @@ Essas seções são componentes dentro da página (`Hero`, `Categories`,
 
 ## 6. Dados reais da API
 
-O site não usa mais dados de exemplo: tudo vem da API Django
+O site não usa mais dados de exemplo: tudo vem da API Spring Boot
 (repositório `PI-Backend`). Para ver profissionais na busca localmente, rode
-no back-end `python manage.py popular_demo` (cria perfis fictícios de
+no back-end `./mvnw spring-boot:run -Dspring-boot.run.arguments=--popular-demo` (cria perfis fictícios de
 Fortaleza, marcados como "demonstração").
 
 | Arquivo | Papel |
@@ -371,7 +373,7 @@ Fortaleza, marcados como "demonstração").
 
 ## 7. Conectando ao back-end
 
-1. Rode a API (`python manage.py runserver` no PI-Backend, porta 8000).
+1. Rode a API (`./mvnw spring-boot:run` no PI-Backend, porta 8000).
 2. Crie o arquivo `.env` a partir do exemplo e confira o endereço:
 
 ```bash
@@ -423,6 +425,47 @@ completo está no `DEPLOY.md` do repositório PI-Backend.
 
 ---
 
+## 8.1 Testes automatizados
+
+Os testes usam **Vitest** (o executor, compatível com o Vite), **Testing Library**
+(renderiza as telas e age como uma pessoa: digita, clica, lê o que aparece) e um
+navegador simulado (jsdom). Eles ficam ao lado do código testado, em arquivos
+`*.test.ts` / `*.test.tsx`.
+
+```bash
+pnpm test         # roda tudo uma vez (é o que o CI faz)
+pnpm test:watch   # roda de novo a cada alteração salva
+```
+
+O que está coberto:
+
+| Área | O que os testes verificam |
+| --- | --- |
+| `api/adapters`, `api/client` | Conversão da API para as telas, renovação de token compartilhada, mensagens de erro |
+| `contexts` | Login, cadastro, perfil e exclusão de conta; troca e persistência do tema |
+| `hooks/useWorkers` | Consultas de profissionais, categorias e estatísticas |
+| `components/shared` | Cartões de profissional e categoria, estrelas de avaliação |
+| `pages` | Login, Cadastro, Painel (pedidos, ações, avaliação, serviços), Busca, Perfil público (pedido de orçamento) e Perfil |
+| `App` | Rotas protegidas, páginas públicas, 404 e menu do cabeçalho |
+
+Como escrever um teste novo:
+
+1. Crie `NomeDaPagina.test.tsx` ao lado da página.
+2. No topo, troque as chamadas HTTP por funções falsas — as respostas vêm de `src/test/fixtures.ts`:
+
+   ```tsx
+   vi.mock("@/api/client", async (original) =>
+     (await import("@/test/mockClient")).mockDoClient(await original())
+   )
+   ```
+3. Use `renderizar(<Pagina />, { rota: "/caminho" })` e, para simular alguém logado, `logarComo(usuarioApi())`.
+4. Prefira buscar elementos pelo que a pessoa vê (`getByRole`, `getByLabelText`) em vez de classes CSS.
+
+Os testes **não** precisam do back-end rodando: a API é sempre simulada. Testes de
+ponta a ponta (navegador real + API real) ainda não existem; o Playwright é a ferramenta sugerida.
+
+---
+
 ## 9. Próximos passos sugeridos (idéias de evolução)
 
 - Portfólio com fotos dos trabalhos dos profissionais.
@@ -439,6 +482,7 @@ pnpm install    # instala as dependências (1ª vez / após pull)
 pnpm dev        # abre o site localmente em desenvolvimento
 pnpm build      # gera a versão final em dist/
 pnpm lint       # verifica problemas no código
+pnpm test       # roda os testes automatizados
 pnpm dlx shadcn@latest add <componente>   # adiciona um componente pronto
 ```
 
