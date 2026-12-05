@@ -1,6 +1,10 @@
 import "@testing-library/jest-dom/vitest"
 import { cleanup } from "@testing-library/react"
-import { afterEach } from "vitest"
+import { afterEach, vi } from "vitest"
+
+// O jsdom (navegador de mentira dos testes) não implementa a rolagem da página.
+window.scrollTo = vi.fn() as typeof window.scrollTo
+Element.prototype.scrollIntoView = vi.fn()
 
 // Cada teste começa com a tela e o armazenamento do navegador zerados.
 afterEach(() => {
