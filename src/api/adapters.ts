@@ -1,16 +1,108 @@
+import type {
+  CategoriaApi,
+  CategoriaResumoApi,
+  ProfissionalApi,
+  StatusContratacao,
+  TipoUsuarioApi,
+  UsuarioApi,
+} from "./tipos"
+
 /**
- * Converte as respostas da API (em português, formato do Django) para o
- * formato usado pelos componentes do site. Assim os componentes não
- * precisam conhecer os nomes dos campos do backend.
+ * Converte as respostas da API (em português, snake_case) para o formato usado pelos
+ * componentes do site. Assim os componentes não precisam conhecer os nomes dos campos
+ * do backend.
  */
 
-export function precoNumero(valor) {
+// ---------------------------------------------------------------------------
+// Tipos usados pelos componentes
+// ---------------------------------------------------------------------------
+
+export interface Category {
+  /** O slug, usado na URL (ex.: "eletrica"). */
+  id: string
+  /** O id numérico da API (usado ao publicar um serviço). */
+  apiId: number
+  name: string
+  icon: string
+  description: string
+  count: number
+}
+
+export interface WorkerService {
+  id: string
+  title: string
+  description: string
+  category: { slug: string; nome: string }
+  price: number | null
+  priceLabel: string
+  location: string
+}
+
+export interface WorkerReview {
+  id: number
+  name: string
+  photo: string | null
+  rating: number
+  text: string
+  service: string
+  date: string
+}
+
+export interface Worker {
+  id: string
+  name: string
+  photo: string | null
+  title: string
+  description: string
+  city: string
+  categories: string[]
+  categoryDetails: CategoriaResumoApi[]
+  rating: number | null
+  reviewsCount: number
+  completedCount: number
+  price: number | null
+  yearsExperience: number | null
+  acceptingRequests: boolean
+  servicesCount: number
+  memberSince: string
+  services: WorkerService[]
+  reviews: WorkerReview[]
+  /** Quantidade de avaliações por nota ("5" a "1"); só existe no perfil completo. */
+  distribution: Record<string, number> | null
+}
+
+export type TipoUsuarioFront = "client" | "worker"
+
+export interface User {
+  id: string
+  name: string
+  firstName: string
+  lastName: string
+  email: string
+  userType: TipoUsuarioFront
+  apiType: TipoUsuarioApi
+  phone: string
+  city: string
+  bio: string
+  profession: string
+  yearsExperience: number | ""
+  acceptingRequests: boolean
+  photoUrl: string | null
+  servicesCount: number
+  memberSince: string
+}
+
+// ---------------------------------------------------------------------------
+// Formatação
+// ---------------------------------------------------------------------------
+
+export function precoNumero(valor: unknown): number | null {
   if (valor === null || valor === undefined || valor === "") return null
   const numero = Number(valor)
   return Number.isFinite(numero) ? numero : null
 }
 
-export function formatarPreco(valor) {
+export function formatarPreco(valor: unknown): string {
   const numero = precoNumero(valor)
   if (numero === null) return "A combinar"
   return numero.toLocaleString("pt-BR", {
@@ -20,32 +112,36 @@ export function formatarPreco(valor) {
   })
 }
 
-export function formatarNota(nota) {
+export function formatarNota(nota: number | string | null | undefined): string {
   return nota === null || nota === undefined ? "—" : Number(nota).toFixed(1).replace(".", ",")
 }
 
-export function tempoRelativo(dataIso) {
+const UNIDADES_DE_TEMPO: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 31536000],
+  ["month", 2592000],
+  ["week", 604800],
+  ["day", 86400],
+  ["hour", 3600],
+  ["minute", 60],
+]
+
+export function tempoRelativo(dataIso?: string | null): string {
   if (!dataIso) return ""
   const segundos = Math.round((Date.now() - new Date(dataIso).getTime()) / 1000)
-  const unidades = [
-    ["ano", 31536000],
-    ["mês", 2592000],
-    ["semana", 604800],
-    ["dia", 86400],
-    ["hora", 3600],
-    ["minuto", 60],
-  ]
   const formatador = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" })
-  const mapa = { ano: "year", mês: "month", semana: "week", dia: "day", hora: "hour", minuto: "minute" }
-  for (const [nome, tamanho] of unidades) {
+  for (const [unidade, tamanho] of UNIDADES_DE_TEMPO) {
     if (Math.abs(segundos) >= tamanho) {
-      return formatador.format(-Math.round(segundos / tamanho), mapa[nome])
+      return formatador.format(-Math.round(segundos / tamanho), unidade)
     }
   }
   return "agora"
 }
 
-export function toCategory(categoria) {
+// ---------------------------------------------------------------------------
+// Conversões
+// ---------------------------------------------------------------------------
+
+export function toCategory(categoria: CategoriaApi): Category {
   return {
     id: categoria.slug,
     apiId: categoria.id,
@@ -56,7 +152,7 @@ export function toCategory(categoria) {
   }
 }
 
-export function toWorker(profissional) {
+export function toWorker(profissional: ProfissionalApi): Worker {
   return {
     id: profissional.id,
     name: profissional.nome,
@@ -96,10 +192,13 @@ export function toWorker(profissional) {
   }
 }
 
-const TIPO_PARA_FRONT = { cliente: "client", profissional: "worker", empresa: "worker" }
+const TIPO_PARA_FRONT: Record<TipoUsuarioApi, TipoUsuarioFront> = {
+  cliente: "client",
+  profissional: "worker",
+  empresa: "worker",
+}
 
-export function toUser(usuario) {
-  if (!usuario) return null
+export function toUser(usuario: UsuarioApi): User {
   const nome = [usuario.first_name, usuario.last_name].filter(Boolean).join(" ")
   return {
     id: usuario.id,
@@ -122,7 +221,7 @@ export function toUser(usuario) {
 }
 
 /** Separa "Nome Sobrenome Completo" em first_name / last_name. */
-export function separarNome(nomeCompleto) {
+export function separarNome(nomeCompleto: string | null | undefined) {
   const partes = (nomeCompleto || "").trim().split(/\s+/).filter(Boolean)
   return {
     first_name: partes[0] || "",
@@ -130,7 +229,10 @@ export function separarNome(nomeCompleto) {
   }
 }
 
-export const STATUS_CONTRATACAO = {
+export const STATUS_CONTRATACAO: Record<
+  StatusContratacao,
+  { label: string; variant: "default" | "secondary" | "destructive" | "outline" | "success" }
+> = {
   pendente: { label: "Aguardando resposta", variant: "default" },
   aceita: { label: "Aceita", variant: "secondary" },
   recusada: { label: "Recusada", variant: "destructive" },

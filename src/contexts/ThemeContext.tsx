@@ -1,23 +1,46 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react"
 
 const STORAGE_KEY = "chamaserv-theme"
-const THEMES = ["light", "dark"]
 
-const ThemeContext = createContext(null)
+export type Theme = "light" | "dark"
+const THEMES: readonly Theme[] = ["light", "dark"]
 
-function getSystemTheme() {
+interface ThemeContextValue {
+  theme: Theme
+  isDark: boolean
+  toggleTheme: () => void
+  setTheme: Dispatch<SetStateAction<Theme>>
+}
+
+const ThemeContext = createContext<ThemeContextValue | null>(null)
+
+function ehTema(valor: unknown): valor is Theme {
+  return THEMES.includes(valor as Theme)
+}
+
+function getSystemTheme(): Theme {
   if (typeof window === "undefined" || !window.matchMedia) return "dark"
   return window.matchMedia("(prefers-color-scheme: light)").matches
     ? "light"
     : "dark"
 }
 
-function getInitialTheme() {
+function getInitialTheme(): Theme {
   if (typeof window === "undefined") return "dark"
 
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY)
-    if (THEMES.includes(stored)) return stored
+    if (ehTema(stored)) return stored
   } catch {
     /* localStorage can be unavailable in private contexts. */
   }
@@ -25,7 +48,7 @@ function getInitialTheme() {
   return getSystemTheme()
 }
 
-function applyTheme(theme) {
+function applyTheme(theme: Theme) {
   if (typeof document === "undefined") return
 
   const root = document.documentElement
@@ -43,8 +66,8 @@ function applyTheme(theme) {
   }
 }
 
-export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(getInitialTheme)
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [theme, setTheme] = useState<Theme>(getInitialTheme)
 
   useEffect(() => {
     applyTheme(theme)

@@ -1,27 +1,28 @@
 import { useQuery } from "@tanstack/react-query"
 
-import { categoryService, statsService, workerService } from "@/api/client"
+import { categoryService, ehErroDeRequisicao, itens, statsService, workerService } from "@/api/client"
 import { toCategory, toWorker } from "@/api/adapters"
+import type { ParametrosBusca } from "@/api/tipos"
 
 const UM_MINUTO = 60 * 1000
 
 /** Lista de profissionais (catálogo público). */
-export function useWorkers(params = {}) {
+export function useWorkers(params: ParametrosBusca = {}) {
   return useQuery({
     queryKey: ["workers", params],
-    queryFn: () =>
-      workerService.list(params).then((res) => (res.data.results || res.data).map(toWorker)),
+    queryFn: () => workerService.list(params).then((res) => itens(res.data).map(toWorker)),
     staleTime: UM_MINUTO,
   })
 }
 
 /** Perfil público completo de um profissional. */
-export function useWorker(id) {
+export function useWorker(id: string | undefined) {
   return useQuery({
     queryKey: ["worker", id],
-    queryFn: () => workerService.getById(id).then((res) => toWorker(res.data)),
+    queryFn: () => workerService.getById(id as string).then((res) => toWorker(res.data)),
     enabled: Boolean(id),
-    retry: (falhas, erro) => erro?.response?.status !== 404 && falhas < 2,
+    retry: (falhas, erro) =>
+      !(ehErroDeRequisicao(erro) && erro.response?.status === 404) && falhas < 2,
   })
 }
 
