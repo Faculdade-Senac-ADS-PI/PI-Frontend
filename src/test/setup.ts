@@ -20,3 +20,8 @@ afterEach(() => {
   localStorage.clear()
   document.documentElement.className = ""
 })
+
+// O Select do Radix usa estas funções de ponteiro, que o jsdom também não traz.
+Element.prototype.hasPointerCapture = vi.fn(() => false)
+Element.prototype.setPointerCapture = vi.fn()
+Element.prototype.releasePointerCapture = vi.fn()
