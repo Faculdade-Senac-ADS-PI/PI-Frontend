@@ -267,7 +267,6 @@ export default function WorkerDetail() {
           <Reveal delay={70}>
             <Card className="overflow-hidden p-0">
               <div className="relative h-32 overflow-hidden bg-gradient-to-br from-space-indigo via-[#1b2347] to-[#331f24] sm:h-36">
-                <div className="absolute inset-0 grid-overlay opacity-50" />
                 <div className="absolute -right-10 -top-16 h-52 w-52 rounded-full bg-golden-orange/25 blur-[70px]" />
                 <div className="absolute -bottom-20 left-16 h-44 w-44 rounded-full bg-fiery-terracotta/20 blur-[70px]" />
                 <div className="absolute right-5 top-5 flex items-center gap-2 rounded-full border border-white/15 bg-black/25 px-3 py-1.5 text-[11px] text-white/90 backdrop-blur-md">

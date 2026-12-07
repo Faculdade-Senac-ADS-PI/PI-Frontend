@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
 
 /**
- * Animates children into view the first time they enter the viewport.
- * Falls back to visible when IntersectionObserver is unavailable.
+ * Entrada animada só para o que já está na tela quando a página abre.
+ * Conteúdo abaixo da dobra aparece direto, sem o mesmo fade repetido a
+ * cada seção; quem pede menos movimento também não vê a animação.
  */
 export function Reveal({
   children,
@@ -12,33 +13,29 @@ export function Reveal({
   delay = 0,
   variant = "up",
   as: Tag = "div",
-  threshold = 0.12,
 }) {
   const ref = useRef(null)
-  const [visible, setVisible] = useState(false)
+  const [state, setState] = useState("pending")
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = ref.current
     if (!node) return
 
-    if (typeof IntersectionObserver === "undefined") {
-      setVisible(true)
-      return
-    }
+    const reduzMovimento = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    const naTela = node.getBoundingClientRect().top < window.innerHeight
+    const proximo = reduzMovimento || !naTela ? "static" : "visible"
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true)
-          observer.disconnect()
-        }
-      },
-      { threshold, rootMargin: "0px 0px -60px 0px" }
+    const frame = requestAnimationFrame(() => setState(proximo))
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
+  if (state === "static") {
+    return (
+      <Tag ref={ref} className={className}>
+        {children}
+      </Tag>
     )
-
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [threshold])
+  }
 
   return (
     <Tag
@@ -49,7 +46,7 @@ export function Reveal({
         variant === "left" && "reveal-left",
         variant === "right" && "reveal-right",
         variant === "scale" && "reveal-scale",
-        visible && "is-visible",
+        state === "visible" && "is-visible",
         className
       )}
     >

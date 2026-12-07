@@ -10,7 +10,6 @@ import {
   Lock,
   Mail,
   MapPin,
-  Sparkles,
   UserRound,
 } from "lucide-react"
 
@@ -114,7 +113,6 @@ export default function Register() {
           variant="left"
           className="force-dark relative hidden overflow-hidden rounded-[2rem] border border-foreground/10 bg-space-indigo/70 p-10 text-foreground backdrop-blur-2xl lg:flex lg:flex-col lg:justify-between"
         >
-          <div className="pointer-events-none absolute inset-0 grid-overlay opacity-40" />
           <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-golden-orange/25 blur-[90px] animate-pulse-glow" />
           <div className="pointer-events-none absolute -bottom-24 -right-16 h-72 w-72 rounded-full bg-fiery-terracotta/20 blur-[90px]" />
 
@@ -126,14 +124,10 @@ export default function Register() {
               <Logo />
             </Link>
 
-            <span className="eyebrow mt-10">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              Comece em minutos
-            </span>
             <h1 className="mt-5 font-display text-3xl font-bold leading-tight xl:text-4xl">
               Dois jeitos de usar.
               <br />
-              <span className="text-gradient">Uma só plataforma.</span>
+              <span className="text-primary">Uma só plataforma.</span>
             </h1>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
               Se você precisa contratar ou oferecer serviços, seu perfil começa
@@ -188,7 +182,6 @@ export default function Register() {
         <Reveal delay={120} variant="right" className="flex items-center">
           <Card className="mx-auto w-full max-w-lg">
             <CardContent className="p-7 sm:p-9">
-              <span className="eyebrow">Criar conta gratuita</span>
               <h2 className="mt-4 font-display text-2xl font-bold">
                 Vamos começar
               </h2>

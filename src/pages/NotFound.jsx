@@ -20,7 +20,6 @@ export default function NotFound() {
         </div>
 
         <div className="glass relative overflow-hidden rounded-[2rem] px-6 py-14 text-center sm:px-12">
-          <div className="pointer-events-none absolute inset-0 grid-overlay opacity-40" />
 
           <div className="pointer-events-none absolute left-8 top-10 hidden animate-float text-primary/30 sm:block">
             <Compass className="h-7 w-7" />
@@ -30,13 +29,9 @@ export default function NotFound() {
           </div>
 
           <div className="relative">
-            <p className="font-display text-[5.5rem] font-extrabold leading-none tracking-tighter text-gradient sm:text-[7rem]">
+            <p className="font-display text-[5.5rem] font-extrabold leading-none tracking-tighter text-primary sm:text-[7rem]">
               404
             </p>
-            <span className="eyebrow mt-4">
-              <Compass className="h-3.5 w-3.5 text-primary" />
-              Página não encontrada
-            </span>
 
             <h1 className="mt-5 font-display text-2xl font-bold sm:text-3xl">
               Parece que você se perdeu no caminho

@@ -17,7 +17,6 @@ import {
   PlusCircle,
   Search,
   Send,
-  Sparkles,
   Star,
   Trash2,
   UserRound,
@@ -681,10 +680,6 @@ export default function Dashboard() {
             </div>
 
             <div>
-              <span className="eyebrow">
-                <Sparkles className="h-3.5 w-3.5 text-primary" />
-                {isWorker ? "Painel do profissional" : "Painel do contratante"}
-              </span>
               <h1 className="mt-3 font-display text-2xl font-bold sm:text-3xl">Olá, {firstName}</h1>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">

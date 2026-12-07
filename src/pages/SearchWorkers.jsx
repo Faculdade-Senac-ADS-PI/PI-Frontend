@@ -7,7 +7,6 @@ import {
   Search,
   SearchX,
   SlidersHorizontal,
-  Sparkles,
   Star,
   X,
 } from "lucide-react"
@@ -144,22 +143,16 @@ export default function SearchWorkers() {
       <Reveal delay={60}>
         <div className="mt-5 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <span className="eyebrow">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              {activeCategoryData
-                ? `Especialistas em ${activeCategoryData.name}`
-                : "Catálogo de profissionais"}
-            </span>
             <h1 className="mt-4 font-display text-3xl font-bold sm:text-4xl">
               {activeCategoryData ? (
                 <>
                   Encontre um especialista em{" "}
-                  <span className="text-gradient">{activeCategoryData.name}</span>
+                  <span className="text-primary">{activeCategoryData.name}</span>
                 </>
               ) : (
                 <>
                   Encontre o profissional{" "}
-                  <span className="text-gradient">ideal</span>
+                  <span className="text-primary">ideal</span>
                 </>
               )}
             </h1>
