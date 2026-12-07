@@ -10,10 +10,8 @@ import {
   MousePointerClick,
   Search,
   ShieldCheck,
-  Sparkles,
   Star,
   TrendingUp,
-  Users,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -26,21 +24,20 @@ import { formatarNota, formatarPreco } from "@/api/adapters"
 
 const POPULAR = ["Eletricista", "Pintura", "Limpeza", "Encanador"]
 
-/** Números reais vindos da API (nada inventado). */
+/** Números reais vindos da API (nada inventado). Contagens zeradas ficam de fora. */
 function useRealStats() {
   const { data } = useStats()
   return useMemo(() => {
-    const numero = (valor) => (valor === undefined ? "…" : String(valor))
-    return [
-      { icon: Users, value: numero(data?.profissionais), label: "profissionais cadastrados" },
-      { icon: BadgeCheck, value: numero(data?.servicos), label: "serviços publicados" },
-      { icon: CheckCircle2, value: numero(data?.contratacoes_concluidas), label: "serviços concluídos" },
-      {
-        icon: Star,
-        value: data ? (data.nota_media ? `${formatarNota(data.nota_media)}/5` : "—") : "…",
-        label: data?.avaliacoes ? `média de ${data.avaliacoes} avaliações` : "avaliação média",
-      },
-    ]
+    if (!data) return []
+    const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
+    const fatos = []
+    if (data.profissionais) fatos.push(contar(data.profissionais, "profissional cadastrado", "profissionais cadastrados"))
+    if (data.servicos) fatos.push(contar(data.servicos, "serviço publicado", "serviços publicados"))
+    if (data.contratacoes_concluidas) fatos.push(contar(data.contratacoes_concluidas, "serviço concluído", "serviços concluídos"))
+    if (data.nota_media && data.avaliacoes) {
+      fatos.push(`nota média ${formatarNota(data.nota_media)} em ${contar(data.avaliacoes, "avaliação", "avaliações")}`)
+    }
+    return fatos
   }, [data])
 }
 
@@ -87,17 +84,13 @@ function Hero() {
       <div className="shell grid items-center gap-14 pb-16 pt-12 lg:grid-cols-[1.02fr_0.98fr] lg:gap-8 lg:pb-24 lg:pt-20">
         <div className="relative z-10">
           <Reveal>
-            <span className="eyebrow">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              A plataforma de serviços do seu bairro
-            </span>
           </Reveal>
 
           <Reveal delay={90}>
             <h1 className="mt-6 font-display text-[2.6rem] font-extrabold leading-[1.04] sm:text-5xl lg:text-[3.9rem]">
               O talento certo,
               <br />
-              <span className="text-gradient">no seu tempo.</span>
+              <span className="text-primary">no seu tempo.</span>
             </h1>
           </Reveal>
 
@@ -146,25 +139,6 @@ function Hero() {
             </div>
           </Reveal>
 
-          <Reveal delay={390}>
-            <div className="mt-9 flex flex-wrap items-center gap-x-8 gap-y-4">
-              {STATS.slice(0, 3).map(({ icon: Icon, value, label }) => (
-                <div key={label} className="flex items-center gap-2.5">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl border border-foreground/10 bg-foreground/[0.05] text-primary">
-                    <Icon className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p className="font-display text-sm font-bold leading-none text-foreground">
-                      {value}
-                    </p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      {label}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Reveal>
         </div>
 
         <Reveal variant="scale" delay={220} className="relative">
@@ -285,33 +259,21 @@ function Hero() {
         </Reveal>
       </div>
 
-      <div className="shell relative pb-6">
-        <Reveal>
-          <div className="glass grid grid-cols-2 gap-y-6 rounded-2xl px-4 py-6 sm:grid-cols-4 sm:divide-x sm:divide-foreground/[0.07]">
-            {STATS.map(({ icon: Icon, value, label }) => (
-              <div
-                key={label}
-                className="flex flex-col items-center gap-1.5 text-center sm:px-4"
-              >
-                <Icon className="h-4 w-4 text-primary" />
-                <p className="font-display text-xl font-bold text-foreground">
-                  {value}
-                </p>
-                <p className="text-[11px] text-muted-foreground">{label}</p>
-              </div>
-            ))}
-          </div>
-        </Reveal>
-      </div>
+      {STATS.length > 0 && (
+        <div className="shell relative pb-6">
+          <p className="border-t border-foreground/10 pt-5 text-sm tabular-nums text-muted-foreground">
+            Hoje na plataforma: {STATS.join(" · ")}.
+          </p>
+        </div>
+      )}
     </section>
   )
 }
 
-function SectionHeader({ eyebrow, title, description, action }) {
+function SectionHeader({ title, description, action }) {
   return (
     <div className="mb-9 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <span className="eyebrow">{eyebrow}</span>
         <h2 className="mt-4 font-display text-2xl font-bold sm:text-3xl">
           {title}
         </h2>
@@ -331,7 +293,6 @@ function Categories() {
   return (
     <section id="categorias" className="shell py-16 sm:py-20">
       <SectionHeader
-        eyebrow="Explore por área"
         title="Categorias de serviços"
         description="Do reparo urgente ao projeto completo: encontre o especialista certo para cada necessidade."
         action={
@@ -363,7 +324,6 @@ function FeaturedWorkers() {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-foreground/10 to-transparent" />
       <div className="shell">
         <SectionHeader
-          eyebrow="Reputação em primeiro lugar"
           title="Profissionais em destaque"
           description="Perfis com as melhores avaliações e histórico consistente de serviços concluídos."
           action={
@@ -392,7 +352,6 @@ function HowItWorks() {
   return (
     <section id="como-funciona" className="shell py-16 sm:py-20">
       <SectionHeader
-        eyebrow="Simples do começo ao fim"
         title="Como funciona"
         description="Três passos entre a sua necessidade e o serviço resolvido."
       />
@@ -428,16 +387,14 @@ function ForWorkers() {
     <section id="para-profissionais" className="shell py-16 sm:py-20">
       <Reveal variant="scale">
         <div className="relative overflow-hidden rounded-[2rem] border border-primary/15 bg-space-indigo/40 p-7 backdrop-blur-2xl sm:p-10 lg:p-12">
-          <div className="pointer-events-none absolute inset-0 grid-overlay opacity-40" />
           <div className="pointer-events-none absolute -right-28 -top-28 h-72 w-72 rounded-full bg-golden-orange/20 blur-[90px]" />
           <div className="pointer-events-none absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-fiery-terracotta/15 blur-[90px]" />
 
           <div className="relative grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr]">
             <div>
-              <span className="eyebrow">Para profissionais</span>
               <h2 className="mt-5 font-display text-3xl font-bold leading-tight sm:text-4xl">
                 Transforme seu talento em uma{" "}
-                <span className="text-gradient">agenda cheia.</span>
+                <span className="text-primary">agenda cheia.</span>
               </h2>
               <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
                 Crie seu perfil em minutos, publique seus serviços e receba
@@ -534,17 +491,12 @@ function FinalCta() {
     <section className="shell pb-8 pt-6">
       <Reveal variant="scale">
         <div className="force-dark relative overflow-hidden rounded-[2rem] border border-primary/20 bg-gradient-to-br from-space-indigo/70 via-[#1b1630]/70 to-[#241318]/60 p-9 text-center text-foreground backdrop-blur-2xl sm:p-14">
-          <div className="pointer-events-none absolute inset-0 grid-overlay opacity-40" />
           <div className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[30rem] -translate-x-1/2 rounded-full bg-golden-orange/20 blur-[90px] animate-pulse-glow" />
 
           <div className="relative mx-auto max-w-2xl">
-            <span className="eyebrow">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              Comece hoje, é grátis
-            </span>
             <h2 className="mt-5 font-display text-3xl font-bold leading-tight sm:text-4xl">
               Seu próximo serviço começa{" "}
-              <span className="text-gradient">com uma busca.</span>
+              <span className="text-primary">com uma busca.</span>
             </h2>
             <p className="mt-4 text-sm text-muted-foreground sm:text-base">
               Faça parte da rede de serviços de Fortaleza e região: contrate e

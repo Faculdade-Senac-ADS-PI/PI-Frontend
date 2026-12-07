@@ -21,7 +21,7 @@ export function Logo({ className, markClassName, textClassName }) {
           textClassName
         )}
       >
-        Chama<span className="text-gradient">Serv</span>
+        Chama<span className="text-primary">Serv</span>
       </span>
     </span>
   )

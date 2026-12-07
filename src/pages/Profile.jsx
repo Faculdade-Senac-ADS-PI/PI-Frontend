@@ -167,7 +167,6 @@ export default function Profile() {
       <Reveal>
         <Card className="overflow-hidden p-0">
           <div className="relative h-32 overflow-hidden bg-gradient-to-br from-space-indigo via-[#1a2348] to-[#33202a] sm:h-40">
-            <div className="absolute inset-0 grid-overlay opacity-50" />
             <div className="absolute -left-12 -top-20 h-56 w-56 rounded-full bg-golden-orange/25 blur-[80px]" />
             <div className="absolute -bottom-24 right-10 h-56 w-56 rounded-full bg-fiery-terracotta/20 blur-[80px]" />
 

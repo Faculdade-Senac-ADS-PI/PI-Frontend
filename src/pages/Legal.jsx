@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom"
-import { ArrowLeft, FileText, ShieldCheck } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 
 import { Card, CardContent } from "@/components/ui/card"
 import { Reveal } from "@/components/shared/Reveal"
@@ -107,7 +107,6 @@ const TERMOS = [
 export function LegalPage({ tipo }) {
   const privacidade = tipo === "privacidade"
   const secoes = privacidade ? PRIVACIDADE : TERMOS
-  const Icone = privacidade ? ShieldCheck : FileText
 
   return (
     <div className="shell py-10 sm:py-14">
@@ -119,10 +118,6 @@ export function LegalPage({ tipo }) {
           <ArrowLeft className="h-3.5 w-3.5" />
           Início
         </Link>
-        <span className="eyebrow mt-5">
-          <Icone className="h-3.5 w-3.5 text-primary" />
-          {privacidade ? "LGPD" : "Regras de uso"}
-        </span>
         <h1 className="mt-4 font-display text-3xl font-bold sm:text-4xl">
           {privacidade ? "Política de privacidade" : "Termos de uso"}
         </h1>
